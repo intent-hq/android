@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -86,46 +87,54 @@ fun WorkspaceCreateScreen(
     var next by remember { mutableStateOf<CreationNext?>(null) }
     val repositoryStep = draft.step == CreationStep.REPOSITORY
     // iOS CreateWorkspaceView: a titled page per step over Close/Back and Next/Create controls.
-    Column(Modifier.fillMaxSize().imePadding()) {
-        Column(
-            Modifier.weight(1f).verticalScroll(rememberScrollState()).intentPageInsets(),
-            verticalArrangement = Arrangement.spacedBy(CREATION_SECTION_SPACING)
-        ) {
-            when (draft.step) {
-                CreationStep.REPOSITORY -> CreationRepositories(workflow, !busy) { next = it }
-                CreationStep.BRANCH -> CreationBranches(workflow, !busy) { next = it }
-                CreationStep.NEW_REPOSITORY -> CreationNewRepository(workflow, !busy) { next = it }
-                CreationStep.AGENT -> {
-                    CreationHeading("Create Workspace")
-                    CreationAgent(
-                        workflow,
-                        photos,
-                        !busy && draft.submitted == null,
-                        { createReady = it }
-                    )
+    Surface(
+        Modifier.fillMaxSize(),
+        color = IntentScreen.canvas,
+        contentColor = IntentScreen.text
+    ) {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            Column(
+                Modifier.weight(1f).verticalScroll(rememberScrollState()).intentPageInsets(),
+                verticalArrangement = Arrangement.spacedBy(CREATION_SECTION_SPACING)
+            ) {
+                when (draft.step) {
+                    CreationStep.REPOSITORY -> CreationRepositories(workflow, !busy) { next = it }
+                    CreationStep.BRANCH -> CreationBranches(workflow, !busy) { next = it }
+                    CreationStep.NEW_REPOSITORY -> CreationNewRepository(workflow, !busy) {
+                        next = it
+                    }
+                    CreationStep.AGENT -> {
+                        CreationHeading("Create Workspace")
+                        CreationAgent(
+                            workflow,
+                            photos,
+                            !busy && draft.submitted == null,
+                            { createReady = it }
+                        )
+                    }
+                }
+                error?.let { Text(it, color = IntentScreen.error) }
+                if (draft.submitted != null) {
+                    Text("Saved creation attempt. Retry recovers the same workspace.")
                 }
             }
-            error?.let { Text(it, color = IntentScreen.error) }
-            if (draft.submitted != null) {
-                Text("Saved creation attempt. Retry recovers the same workspace.")
+            val action = when {
+                draft.step != CreationStep.AGENT -> next
+                draft.submitted == null -> CreationNext("Create", createReady && !busy, submit)
+                else -> CreationNext(if (busy) "Creating…" else "Recover creation", !busy, submit)
             }
+            CreationBottomBar(
+                back = if (repositoryStep) {
+                    CreationNext("Close", !busy, onClose)
+                } else {
+                    CreationNext("Back", !busy && draft.submitted == null) {
+                        workflow.update(draft.back())
+                    }
+                },
+                backIsClose = repositoryStep,
+                next = action
+            )
         }
-        val action = when {
-            draft.step != CreationStep.AGENT -> next
-            draft.submitted == null -> CreationNext("Create", createReady && !busy, submit)
-            else -> CreationNext(if (busy) "Creating…" else "Recover creation", !busy, submit)
-        }
-        CreationBottomBar(
-            back = if (repositoryStep) {
-                CreationNext("Close", !busy, onClose)
-            } else {
-                CreationNext("Back", !busy && draft.submitted == null) {
-                    workflow.update(draft.back())
-                }
-            },
-            backIsClose = repositoryStep,
-            next = action
-        )
     }
 }
 

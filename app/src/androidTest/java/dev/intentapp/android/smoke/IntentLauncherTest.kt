@@ -69,8 +69,8 @@ class IntentLauncherTest {
         var settings = 0
         content { settings++ }
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithText("Appearance: Light").performClick()
-        compose.onNodeWithText("Appearance: Dark").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Appearance: Light Mode").performClick()
+        compose.onNodeWithContentDescription("Appearance: Dark Mode").assertIsDisplayed()
         screenshot("intent-dark-open")
         compose.onNodeWithContentDescription("Dismiss app launcher").performClick()
         compose.onNodeWithContentDescription("Open app launcher").assertIsDisplayed()
@@ -111,7 +111,7 @@ class IntentLauncherTest {
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Status").performClick()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithText("Appearance: Light").performClick()
+        compose.onNodeWithContentDescription("Appearance: Light Mode").performClick()
         compose.onNodeWithContentDescription("Close app launcher").performClick()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
         compose.onNodeWithContentDescription("Dismiss app launcher").performClick()

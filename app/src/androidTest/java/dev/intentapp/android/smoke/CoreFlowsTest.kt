@@ -226,11 +226,11 @@ class CoreFlowsTest {
                         ConversationComposer(state, { sends.send(it) }, {}, { _, _ -> false })
                     }
                 }
-                compose.onNodeWithText("Send").assertIsNotEnabled()
+                compose.onNodeWithContentDescription("Send").assertDoesNotExist()
                 compose.onNodeWithContentDescription(
                     "Message"
                 ).performTextInput("Check the Android build.")
-                compose.onNodeWithText("Send").performClick()
+                compose.onNodeWithContentDescription("Send").performClick()
                 compose.waitUntil(TIMEOUT) {
                     sends.state.value.attempts.singleOrNull()?.status ==
                         SendStatus.ACCEPTED

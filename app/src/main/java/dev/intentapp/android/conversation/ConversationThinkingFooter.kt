@@ -21,9 +21,13 @@ internal fun ConversationThinkingFooter() {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(IntentSpacing.small)
     ) {
-        CircularProgressIndicator(Modifier.size(14.dp), strokeWidth = 2.dp)
+        CircularProgressIndicator(
+            Modifier.size(14.dp),
+            strokeWidth = 2.dp,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
         Text(
-            "Thinking...",
+            "Thinking…",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )

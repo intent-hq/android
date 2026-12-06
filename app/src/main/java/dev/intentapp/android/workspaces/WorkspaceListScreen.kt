@@ -226,7 +226,12 @@ fun WorkspaceListScreen(
                                 onClick = { onWorkspaceSelected(workspace.id) },
                                 onOpenRecent = { onOpenRecent(workspace.id) },
                                 onAction = { onAction(workspace, it) }
-                            ) { WorkspaceRow(workspace) }
+                            ) {
+                                WorkspaceRow(
+                                    workspace,
+                                    showRepo = grouping != WorkspaceGrouping.Repo
+                                )
+                            }
                         }
                     }
                 }
@@ -250,7 +255,7 @@ private fun Modifier.workspaceTopFade(state: LazyListState, canvas: Color) = dra
 }
 
 @Composable
-private fun WorkspaceRow(workspace: Workspace) {
+private fun WorkspaceRow(workspace: Workspace, showRepo: Boolean = true) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
         color = IntentScreen.canvas
@@ -274,17 +279,35 @@ private fun WorkspaceRow(workspace: Workspace) {
                     verticalArrangement = Arrangement.spacedBy(ROW_TITLE_SPACING)
                 ) {
                     WorkspaceRowTitle(workspace)
-                    workspaceRepository(workspace)?.let {
-                        Text(
-                            it,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = IntentScreen.secondaryText
-                        )
-                    }
-                    WorkspaceRowBadges(workspace)
+                    WorkspaceRowMetadata(workspace, showRepo)
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun WorkspaceRowMetadata(workspace: Workspace, showRepo: Boolean) {
+    val repo = if (showRepo) workspaceRepository(workspace) else null
+    val pr = workspacePrLabel(workspace)
+    val archived = workspace.archived || workspace.status.equals("Archived", true)
+    if (repo == null && pr == null && !archived) return
+    FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.medium),
+        verticalArrangement = Arrangement.spacedBy(IntentSpacing.small),
+        itemVerticalAlignment = Alignment.CenterVertically
+    ) {
+        repo?.let {
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = IntentScreen.secondaryText,
+                maxLines = 1,
+                overflow = TextOverflow.MiddleEllipsis
+            )
+        }
+        pr?.let { WorkspaceBadge(it) }
+        if (archived) WorkspaceBadge("Archived")
     }
 }
 
@@ -314,19 +337,6 @@ private fun WorkspaceRowTitle(workspace: Workspace) {
                 softWrap = false
             )
         }
-    }
-}
-
-@Composable
-private fun WorkspaceRowBadges(workspace: Workspace) {
-    FlowRow(
-        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.medium),
-        verticalArrangement = Arrangement.spacedBy(IntentSpacing.small)
-    ) {
-        if (!workspace.status.equals("Active", true)) WorkspaceBadge(workspace.status)
-        WorkspaceBadge(workspaceDisplayStatus(workspace).label)
-        workspacePrLabel(workspace)?.let { WorkspaceBadge(it) }
-        workspaceSignals(workspace).forEach { WorkspaceBadge(it) }
     }
 }
 

@@ -76,7 +76,7 @@ class ListSpaceTest {
         assertAboveButton("Workspace 20", "Open app launcher")
         screenshot("workspace-button-clearance")
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithText("Connections: 1").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Connections: 1 Device").assertIsDisplayed()
         screenshot("workspace-intent-launcher")
         compose.onNodeWithTag("launcher.tiles").performScrollToIndex(2)
         compose.onNodeWithText("Settings").assertIsDisplayed()

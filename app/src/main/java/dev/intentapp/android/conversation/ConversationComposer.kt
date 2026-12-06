@@ -1,6 +1,7 @@
 package dev.intentapp.android.conversation
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,8 +12,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -23,17 +23,21 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.Question
 import dev.intent.core.protocol.models.QuestionOption
+import dev.intentapp.android.R
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.attachments.PhotoAttachments
 import dev.intentapp.android.attachments.PhotoPicker
-import dev.intentapp.android.design.IntentButton
 import dev.intentapp.android.design.IntentSpacing
 import dev.intentapp.android.design.IntentTextButton as TextButton
 
@@ -73,12 +77,18 @@ fun ConversationComposer(
             )
         }
         photos?.let { PhotoAttachments(it) }
+        val active = hasContent || state.running
+        val composerShape =
+            if (active) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large
         Surface(
-            shape = MaterialTheme.shapes.extraLarge,
+            shape = composerShape,
             color = MaterialTheme.colorScheme.surface
         ) {
             Row(
-                Modifier.padding(end = IntentSpacing.small),
+                Modifier
+                    .heightIn(min = COMPOSER_MIN_HEIGHT)
+                    .padding(end = if (active) IntentSpacing.medium else IntentSpacing.small),
+                horizontalArrangement = Arrangement.spacedBy(IntentSpacing.small),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 TextField(
@@ -89,7 +99,7 @@ fun ConversationComposer(
                     placeholder = { Text("Message") },
                     textStyle = MaterialTheme.typography.bodyLarge,
                     maxLines = 4,
-                    shape = MaterialTheme.shapes.extraLarge,
+                    shape = composerShape,
                     colors = TextFieldDefaults.colors(
                         focusedContainerColor = Color.Transparent,
                         unfocusedContainerColor = Color.Transparent,
@@ -99,30 +109,39 @@ fun ConversationComposer(
                     )
                 )
                 photos?.let { PhotoPicker(it) }
-                if (state.running) {
-                    IconButton(
-                        onClick = onStop,
-                        enabled = !state.stopping,
-                        modifier = Modifier.semantics { contentDescription = "Stop" }
-                    ) {
-                        Box(
-                            Modifier.size(16.dp)
-                                .background(LocalContentColor.current, RoundedCornerShape(2.dp))
-                        )
-                    }
-                }
-                if (!state.running || hasContent) {
-                    IntentButton(
-                        onClick = {
-                            if (onSend(draft.text) && clearOnSend) draft.text = ""
-                        },
+                if (hasContent) {
+                    ComposerActionButton(
+                        label = "Send",
                         enabled = state.canSendDraft(
                             clearOnSend,
                             hasContent,
                             photoState?.ready != false
-                        )
+                        ),
+                        onClick = {
+                            if (onSend(draft.text) && clearOnSend) draft.text = ""
+                        }
                     ) {
-                        Text("Send")
+                        Icon(
+                            painterResource(R.drawable.ic_arrow_right),
+                            contentDescription = null,
+                            modifier = Modifier.size(22.dp),
+                            tint = MaterialTheme.colorScheme.onPrimary
+                        )
+                    }
+                }
+                if (state.running) {
+                    ComposerActionButton(
+                        label = "Stop",
+                        enabled = !state.stopping,
+                        onClick = onStop
+                    ) {
+                        Box(
+                            Modifier.size(COMPOSER_STOP_SIZE)
+                                .background(
+                                    MaterialTheme.colorScheme.onPrimary,
+                                    RoundedCornerShape(4.dp)
+                                )
+                        )
                     }
                 }
             }
@@ -151,12 +170,10 @@ private fun SendAttempts(
         state.queue.none { it.id == attempt.confirmedId }
     }.forEach { attempt ->
         Text(attempt.content)
-        Text(
-            "${attempt.images.size + attempt.files.size} attachments".takeIf {
-                attempt.images.isNotEmpty() ||
-                    attempt.files.isNotEmpty()
-            }.orEmpty()
-        )
+        val attachmentCount = attempt.images.size + attempt.files.size
+        if (attachmentCount > 0) {
+            Text("$attachmentCount attachments")
+        }
         Text(
             when (attempt.status) {
                 SendStatus.SENDING -> "Sending…"
@@ -202,5 +219,32 @@ private fun ComposerPreview() {
     }
 }
 
+// iOS WorkspaceComposerAction: 48x40dp lime tile with 16dp radius.
+@Composable
+private fun ComposerActionButton(
+    label: String,
+    enabled: Boolean,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        Modifier
+            .size(width = COMPOSER_ACTION_WIDTH, height = COMPOSER_ACTION_HEIGHT)
+            .clip(MaterialTheme.shapes.medium)
+            .background(MaterialTheme.colorScheme.primary)
+            .alpha(if (enabled) 1f else COMPOSER_DISABLED_ALPHA)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
 // TextField adds 16dp; iOS Composer.leadingPadding is 20dp.
 private val COMPOSER_EXTRA_INSET = 4.dp
+private val COMPOSER_MIN_HEIGHT = 56.dp
+private val COMPOSER_ACTION_WIDTH = 48.dp
+private val COMPOSER_ACTION_HEIGHT = 40.dp
+private val COMPOSER_STOP_SIZE = 18.dp
+private const val COMPOSER_DISABLED_ALPHA = 0.4f

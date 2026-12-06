@@ -166,24 +166,19 @@ private fun EmptyConversation(modifier: Modifier = Modifier) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        agent?.name?.takeIf { it.isNotBlank() }?.let {
-            Text(it, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
-        }
-        agent?.metadata.string("specialist")?.takeIf { it.isNotBlank() }?.let {
-            Text(
-                "Specialist · $it",
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center
-            )
-        }
-        Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        agent?.model?.takeIf { it.isNotBlank() }?.let {
-            Text(
-                "Using $it",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                textAlign = TextAlign.Center
-            )
+        val name = agent?.name?.takeIf { it.isNotBlank() }
+        if (name != null) {
+            Text(name, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
+            agent.model?.takeIf { it.isNotBlank() }?.let {
+                Text(
+                    "Using $it",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            Text("No messages yet", color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
     }
 }

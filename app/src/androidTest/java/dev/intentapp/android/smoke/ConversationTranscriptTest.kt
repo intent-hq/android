@@ -231,6 +231,8 @@ class ConversationTranscriptTest {
         }
         compose.onNodeWithTag("user-message-human").assertIsDisplayed()
         compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2:00", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2:01", substring = true).assertDoesNotExist()
         screenshot("user-highlight-light")
         compose.runOnIdle { dark.value = true }
         compose.onNodeWithTag("user-message-human").assertIsDisplayed()
@@ -378,10 +380,7 @@ class ConversationTranscriptTest {
         compose.onNodeWithText("First").assertIsDisplayed()
         compose.onNodeWithText("Result").performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
-        compose.onNodeWithText("Assistant ·", substring = true).performClick()
-        compose.onNodeWithText("Message details").assertIsDisplayed()
-        compose.onNodeWithText(timestamp, substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Assistant ·", substring = true).assertDoesNotExist()
         screenshot("transcript-groups")
     }
 

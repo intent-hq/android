@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -253,7 +254,7 @@ class ConversationStatusTest {
         compose.onNodeWithTag("conversation-working").assertDoesNotExist()
         compose.onNodeWithText("Check the build.").assertIsDisplayed()
         compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
-        compose.onNodeWithText("Send").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
         screenshot("conversation-sent-idle-dark")
     }
 

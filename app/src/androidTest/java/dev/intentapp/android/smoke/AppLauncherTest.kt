@@ -16,7 +16,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.click
-import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -75,27 +75,27 @@ class AppLauncherTest {
         compose.onNodeWithContentDescription("Open app launcher").performClick()
         compose.onNodeWithContentDescription("Workspaces").assertDoesNotExist()
         screenshot("app-launcher")
-        tile("Assistant")
+        tile("Chat With Assistant")
         compose.runOnIdle { assertEquals("assistant", selected) }
         awaitLauncherClosed()
         compose.onNodeWithText("Alpha").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        tile("New workspace")
+        tile("New Workspace")
         compose.runOnIdle { assertEquals("create", selected) }
         awaitLauncherClosed()
         compose.onNodeWithText("Alpha").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        tile("Connections: 2")
+        tile("Connections: 2 Devices")
         compose.runOnIdle { assertEquals("connections", selected) }
         awaitLauncherClosed()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
         tile("Appearance: System")
-        compose.onNodeWithText("Appearance: Light").assertIsDisplayed()
-        tile("Appearance: Light")
-        compose.onNodeWithText("Appearance: Dark").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Appearance: Light Mode").assertIsDisplayed()
+        tile("Appearance: Light Mode")
+        compose.onNodeWithContentDescription("Appearance: Dark Mode").assertIsDisplayed()
         screenshot("app-launcher-dark")
-        tile("Appearance: Dark")
-        compose.onNodeWithText("Appearance: System").assertIsDisplayed()
+        tile("Appearance: Dark Mode")
+        compose.onNodeWithContentDescription("Appearance: System").assertIsDisplayed()
         tile("Settings")
         compose.runOnIdle { assertEquals("settings", selected) }
         awaitLauncherClosed()
@@ -165,8 +165,8 @@ class AppLauncherTest {
         bitmap.recycle()
     }
 
-    private fun tile(text: String) {
-        compose.onNodeWithTag("launcher.tiles").performScrollToNode(hasText(text))
-        compose.onNodeWithText(text).performClick()
+    private fun tile(label: String) {
+        compose.onNodeWithTag("launcher.tiles").performScrollToNode(hasContentDescription(label))
+        compose.onNodeWithContentDescription(label).performClick()
     }
 }

@@ -262,7 +262,7 @@ private val CONTROL_HEIGHT = 48.dp
 private val FIELD_RADIUS = 20.dp
 private val ROW_SPACING = 8.dp
 private val FIELD_LABEL_WIDTH = 106.dp
-private val PROMPT_MIN_HEIGHT = 80.dp
+private val PROMPT_MIN_HEIGHT = 120.dp
 private const val DISABLED_ALPHA = 0.3f
 
 private const val NEW_REPOSITORY_DETAIL = "New repository on your connected computer"
