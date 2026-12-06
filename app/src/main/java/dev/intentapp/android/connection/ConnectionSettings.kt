@@ -32,6 +32,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -60,6 +61,7 @@ fun ConnectionSettings(
     onConnections: () -> Unit
 ) {
     val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     val appearance by preferences.appearance.collectAsState()
     val notifications by preferences.notifications.collectAsState()
     val lockOrientation by preferences.lockOrientation.collectAsState()
@@ -166,6 +168,10 @@ fun ConnectionSettings(
             }
             SettingsDivider()
             SettingsRow(R.drawable.ic_file, "Acknowledgements", onClick = onAcknowledgements)
+            SettingsDivider()
+            SettingsRow(R.drawable.ic_file, "Privacy policy", onClick = {
+                uriHandler.openUri("https://labs.shv.com/privacy")
+            })
         }
         Text(
             "Intent for Android · Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
