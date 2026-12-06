@@ -96,10 +96,10 @@ Release tags always build Tailcat from source.
 
 Set `appVersion` in `gradle.properties` before each release commit.
 Use `MAJOR.MINOR.PATCH`, with each number between 0 and 999 and no leading zeros.
-Gradle uses this value as `versionName`.
-The `versionCode` is `MAJOR * 1000000 + MINOR * 1000 + PATCH + 1` (0.1.0 gives 1001).
-Each release must increase the version. Prerelease suffixes and build metadata are not supported.
-Do not reuse a version code for a different published build.
+Gradle uses this value as `versionName`. Prerelease suffixes and build metadata are not supported.
+The `versionCode` is `10000` plus the commit count of `HEAD` (`git rev-list --count HEAD`),
+so each commit on `main` gets a higher code. Pass `-PbuildNumber=<n>` to override the count.
+Release builds need full Git history; a shallow clone gives a code that Play rejects.
 
 After review and approval, push a tag that matches the committed version, such as `v0.1.0`.
 The workflow rejects a tag that differs from `appVersion`.
@@ -154,12 +154,19 @@ Do not put passwords in commands, Gradle properties, logs, or Git.
 
 ### Publish to internal testing
 
-Update `appVersion` on `main` to a version code higher than the latest Play upload.
-From **Actions → Android release → Run workflow**, select **main** and run the workflow.
-The CLI equivalent is `gh workflow run release.yml --ref main`. The build runs the full
-release checks. A separate job signs that run's AAB, verifies its signature, and publishes
-it to the existing internal testing track for `dev.intentapp.android`. Testers use the same
-opt-in link for updates. Check the version code under **Play Console → Internal testing → Releases**.
+Each push to `main` publishes to internal testing, like iOS does with TestFlight.
+The build runs the full release checks. A separate job signs that run's AAB, verifies its
+signature, and publishes it to the existing internal testing track for `dev.intentapp.android`.
+Testers use the same opt-in link for updates. Check the version code under
+**Play Console → Internal testing → Releases**. When several merges land close together,
+only the newest waiting run publishes.
+
+To publish again without a new commit, run **Actions → Android release → Run workflow** on
+**main** (`gh workflow run release.yml --ref main`). Play rejects that upload if the commit
+was already published, because the version code is the same.
+
+Play cannot roll testers back to an older build. Fix forward with a new commit. Treat
+database schema changes as final once they land on `main`, because testers install them.
 
 The `play-internal` GitHub environment allows deployments from the `main` branch. It holds:
 
@@ -169,8 +176,8 @@ The `play-internal` GitHub environment allows deployments from the `main` branch
   and `PLAY_SERVICE_ACCOUNT` (the publisher service account email).
 
 The Google Cloud project must have the Google Play Android Developer API enabled.
-The workload identity provider trusts this repository's manual release workflow on
-`main` in the `play-internal` environment. Its federated identity needs
+The workload identity provider trusts this repository's release workflow on
+`main` in the `play-internal` environment, for both push and manual runs. Its federated identity needs
 `roles/iam.workloadIdentityUser` on the publisher service account. In Play Console,
 grant that account **Release apps to testing tracks** for **Intent Mobile**.
 If a run loses its connection during publication, check Play Console for the version code
