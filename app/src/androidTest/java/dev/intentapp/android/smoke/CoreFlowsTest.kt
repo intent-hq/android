@@ -122,7 +122,7 @@ class CoreFlowsTest {
             compose.onNodeWithText("· Read-only", substring = true).assertIsDisplayed()
             screenshots("connection-reconnecting-details")
             compose.onNodeWithText("Back to Home").performClick()
-            compose.onNodeWithText("Return to workspace").performClick()
+            compose.onNodeWithText("desktop.test:443").performClick()
             compose.onNodeWithText("Android smoke workspace").assertIsDisplayed()
             assertEquals(admitted, controller.state.value.session)
             connectionState(SessionState.READY)

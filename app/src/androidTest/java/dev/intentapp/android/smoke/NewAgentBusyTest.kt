@@ -64,7 +64,8 @@ class NewAgentBusyTest {
                 .fetchSemanticsNodes().isNotEmpty()
         }
         compose.onNodeWithContentDescription("Back").performClick()
-        compose.onNodeWithText("Agent name").assertIsDisplayed()
+        compose.onNodeWithText("New agent").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Agent name").assertIsDisplayed()
         assertEquals(1, host.creates)
     }
 }

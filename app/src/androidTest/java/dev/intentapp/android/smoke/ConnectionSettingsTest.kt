@@ -2,6 +2,7 @@ package dev.intentapp.android.smoke
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -44,15 +45,19 @@ class ConnectionSettingsTest {
                 activePath = dev.intentapp.android.connection.directPath("100.100.1.2", 443)
             )
         )
+        val dark = mutableStateOf(true)
         compose.setContent {
-            IntentTheme(darkTheme = true) {
-                androidx.compose.material3.Surface { ConnectionScreen(state.value, {}, {}, {}) }
+            IntentTheme(darkTheme = dark.value) {
+                ConnectionScreen(state.value, {}, {}, {})
             }
         }
         compose.onNodeWithText("Studio Mac").assertExists()
         compose.onNodeWithText("Direct VPN · 100.100.1.2:443").assertExists()
-        screenshot("connection-card")
-        compose.onNodeWithText("Manage").performClick()
+        screenshot("connection-card-dark")
+        compose.runOnIdle { dark.value = false }
+        screenshot("connection-card-light")
+        compose.runOnIdle { dark.value = true }
+        compose.onNodeWithContentDescription("Manage Studio Mac").performClick()
         compose.onNodeWithText("Connection details").performClick()
         compose.onNodeWithText("Direct LAN · 192.168.1.20:443").assertExists()
         compose.onNodeWithText("Direct VPN · 100.100.1.2:443 · In use").assertExists()
@@ -127,9 +132,9 @@ class ConnectionSettingsTest {
             }
         }
         compose.onNodeWithText("Forget connection").assertDoesNotExist()
-        compose.onNodeWithText("Connect").performClick()
+        compose.onNodeWithText("desktop.local:443").performClick()
         compose.runOnIdle { assertEquals("one", selected) }
-        compose.onNodeWithText("Manage").performClick()
+        compose.onNodeWithContentDescription("Manage desktop.local:443").performClick()
         compose.onNodeWithText("Forget connection").performClick()
         compose.onNodeWithText(
             "desktop.local:443\n\n" +
@@ -138,7 +143,7 @@ class ConnectionSettingsTest {
         compose.runOnIdle { assertEquals(null, forgotten) }
         compose.onNodeWithText("Cancel").performClick()
         compose.runOnIdle { assertEquals(null, forgotten) }
-        compose.onNodeWithText("Manage").performClick()
+        compose.onNodeWithContentDescription("Manage desktop.local:443").performClick()
         compose.onNodeWithText("Forget connection").performClick()
         compose.onNodeWithText("Forget connection").performClick()
         compose.runOnIdle { assertEquals("one", forgotten) }

@@ -47,8 +47,9 @@ class SettingsActionsTest {
             ),
             activeId = "one"
         )
+        var dark by mutableStateOf(false)
         compose.setContent {
-            IntentTheme(darkTheme = false) {
+            IntentTheme(darkTheme = dark) {
                 Surface(Modifier.fillMaxSize()) {
                     ConnectionSettings(
                         diagnostics = ConnectionDiagnostics(),
@@ -63,6 +64,9 @@ class SettingsActionsTest {
         }
         compose.onNodeWithText("Pair computer").performScrollTo()
         screenshot("settings-pairing-light")
+        compose.runOnIdle { dark = true }
+        screenshot("settings-pairing-dark")
+        compose.runOnIdle { dark = false }
         compose.onNodeWithText("Pair computer").performClick()
         compose.runOnIdle {
             assertEquals(1, paired)

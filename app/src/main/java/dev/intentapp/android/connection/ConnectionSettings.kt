@@ -21,6 +21,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -31,6 +32,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.painterResource
@@ -41,6 +43,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.BuildConfig
 import dev.intentapp.android.R
+import dev.intentapp.android.design.IntentColors
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentSpacing
 import dev.intentapp.android.design.intentPageInsets
@@ -75,7 +78,10 @@ fun ConnectionSettings(
     var report by remember { mutableStateOf<String?>(null) }
     // iOS SettingsView: uppercase section labels over rounded cards of icon rows.
     Column(
-        modifier.verticalScroll(rememberScrollState()).intentPageInsets(),
+        modifier
+            .background(IntentScreen.canvas)
+            .verticalScroll(rememberScrollState())
+            .intentPageInsets(),
         verticalArrangement = Arrangement.spacedBy(SettingsSpacing)
     ) {
         SettingsGroup("Connection") {
@@ -108,13 +114,7 @@ fun ConnectionSettings(
                     R.drawable.ic_clockwise_arrow,
                     "Lock orientation",
                     onClick = { preferences.setLockOrientation(!lockOrientation) },
-                    trailing = {
-                        Switch(
-                            checked = lockOrientation,
-                            onCheckedChange = null,
-                            modifier = Modifier.clearAndSetSemantics {}
-                        )
-                    }
+                    trailing = { SettingsSwitch(checked = lockOrientation) }
                 )
             }
         }
@@ -123,13 +123,7 @@ fun ConnectionSettings(
                 R.drawable.ic_bell,
                 "Local notifications",
                 onClick = { permissionFlow.toggle { permission.launch(it) } },
-                trailing = {
-                    Switch(
-                        checked = notifications,
-                        onCheckedChange = null,
-                        modifier = Modifier.clearAndSetSemantics {}
-                    )
-                }
+                trailing = { SettingsSwitch(checked = notifications) }
             )
             SettingsDivider()
             SettingsRow(R.drawable.ic_settings, "Android notification settings", onClick = {
@@ -255,11 +249,29 @@ private fun SettingsRow(
     }
 }
 
+@Composable
+private fun SettingsSwitch(checked: Boolean) {
+    Switch(
+        checked = checked,
+        onCheckedChange = null,
+        modifier = Modifier.clearAndSetSemantics {},
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = IntentColors.agentAvatarGlyphLight,
+            checkedTrackColor = IntentColors.themePrimaryLight,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = Color.White,
+            uncheckedTrackColor = IntentScreen.text.copy(alpha = SWITCH_UNCHECKED_ALPHA),
+            uncheckedBorderColor = Color.Transparent
+        )
+    )
+}
+
 // iOS SettingsStyle geometry.
 internal val SettingsSpacing = 24.dp
 private val SettingsHeaderSpacing = 12.dp
 private val SettingsCardRadius = 20.dp
 private val SettingsRowHeight = 56.dp
+private const val SWITCH_UNCHECKED_ALPHA = 0.18f
 
 @Composable
 internal fun AppearanceSelector(appearance: Appearance, onSelect: (Appearance) -> Unit) {

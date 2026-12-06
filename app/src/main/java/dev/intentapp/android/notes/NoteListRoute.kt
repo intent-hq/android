@@ -1,5 +1,6 @@
 package dev.intentapp.android.notes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.NoteListResult
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.design.IntentCollapsibleSectionHeader
+import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentSpacing
 import dev.intentapp.android.files.WorkspaceFilePreviewRoute
 import dev.intentapp.android.files.WorkspaceFileRpc
@@ -109,7 +111,7 @@ internal fun NoteListScreen(
     }
     val refreshing = state.loading || filesState?.loading?.isNotEmpty() == true
     val listState = rememberLazyListState()
-    Column(modifier) {
+    Column(modifier.background(IntentScreen.canvas)) {
         WorkspaceSectionAppBar("Context")
         RefreshableList(refreshing, onRefresh) {
             if (state.loading && state.notes.isEmpty()) {

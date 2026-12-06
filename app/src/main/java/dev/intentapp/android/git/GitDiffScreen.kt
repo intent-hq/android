@@ -1,5 +1,6 @@
 package dev.intentapp.android.git
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +19,7 @@ import dev.intentapp.android.navigation.CompactAppBar
 
 @Composable
 fun GitDiffScreen(state: GitState, onRetry: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(IntentScreen.canvas)) {
         CompactAppBar(
             state.selected?.path.orEmpty(),
             actions = listOf(ChromeAction("Refresh diff", run = onRetry))
@@ -28,7 +29,11 @@ fun GitDiffScreen(state: GitState, onRetry: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             item {
-                Text(if (state.selected?.staged == true) "Staged diff" else "Unstaged diff")
+                Text(
+                    if (state.selected?.staged == true) "Staged diff" else "Unstaged diff",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = IntentScreen.secondaryText
+                )
                 if (state.diffLoading) CircularProgressIndicator()
                 state.diffError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
             }
