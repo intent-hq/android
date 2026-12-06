@@ -155,15 +155,17 @@ Do not put passwords in commands, Gradle properties, logs, or Git.
 ### Publish to internal testing
 
 Each push to `main` publishes to internal testing, like iOS does with TestFlight.
-The build runs the full release checks. A separate job signs that run's AAB, verifies its
-signature, and publishes it to the existing internal testing track for `dev.intentapp.android`.
+When the CI workflow passes for a `main` push, the release workflow builds that commit's AAB
+without repeating the checks. A failed or cancelled CI run publishes nothing. A separate job
+signs the AAB, verifies its signature, and publishes it to the existing internal testing
+track for `dev.intentapp.android`.
 Testers use the same opt-in link for updates. Check the version code under
 **Play Console → Internal testing → Releases**. When several merges land close together,
-only the newest waiting run publishes.
+CI cancels the older runs, so only the newest commit publishes.
 
 To publish again without a new commit, run **Actions → Android release → Run workflow** on
-**main** (`gh workflow run release.yml --ref main`). Play rejects that upload if the commit
-was already published, because the version code is the same.
+**main** (`gh workflow run release.yml --ref main`). A manual run repeats the full checks.
+Play rejects that upload if the commit was already published, because the version code is the same.
 
 Play cannot roll testers back to an older build. Fix forward with a new commit. Treat
 database schema changes as final once they land on `main`, because testers install them.
@@ -177,7 +179,7 @@ The `play-internal` GitHub environment allows deployments from the `main` branch
 
 The Google Cloud project must have the Google Play Android Developer API enabled.
 The workload identity provider trusts this repository's release workflow on
-`main` in the `play-internal` environment, for both push and manual runs. Its federated identity needs
+`main` in the `play-internal` environment, for both `workflow_run` and `workflow_dispatch` events. Its federated identity needs
 `roles/iam.workloadIdentityUser` on the publisher service account. In Play Console,
 grant that account **Release apps to testing tracks** for **Intent Mobile**.
 If a run loses its connection during publication, check Play Console for the version code
