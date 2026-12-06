@@ -3,8 +3,13 @@ package dev.intentapp.android.comments
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
@@ -46,7 +51,8 @@ fun CommentRoute(
     BackHandler {
         if (selected == null) onBack() else selected = null
     }
-    Column(modifier) {
+    // The root Scaffold already pads for the navigation bar.
+    Column(modifier.windowInsetsPadding(WindowInsets.ime.exclude(WindowInsets.navigationBars))) {
         CompositionLocalProvider(
             LocalChromeBack provides {
                 if (selected == null) onBack() else selected = null
