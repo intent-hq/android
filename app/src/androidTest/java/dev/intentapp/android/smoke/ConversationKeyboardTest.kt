@@ -1,6 +1,7 @@
 package dev.intentapp.android.smoke
 
 import android.graphics.Bitmap
+import android.os.ParcelFileDescriptor
 import android.view.View
 import androidx.activity.ComponentActivity
 import androidx.activity.enableEdgeToEdge
@@ -40,8 +41,28 @@ class ConversationKeyboardTest {
 
     @Test
     fun composerStaysAboveKeyboardInLongTranscript() {
-        InstrumentationRegistry.getInstrumentation().uiAutomation
-            .executeShellCommand("settings put secure show_ime_with_hard_keyboard 1").close()
+        val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+        val original = ParcelFileDescriptor.AutoCloseInputStream(
+            automation.executeShellCommand("settings get secure $KEYBOARD_SETTING")
+        ).bufferedReader().use { it.readText().trimEnd('\n') }
+        try {
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand("settings put secure $KEYBOARD_SETTING 1")
+            ).use { it.readBytes() }
+            assertComposerStaysAboveKeyboard()
+        } finally {
+            val restoreCommand = if (original == "null") {
+                "settings delete secure $KEYBOARD_SETTING"
+            } else {
+                "settings put secure $KEYBOARD_SETTING $original"
+            }
+            ParcelFileDescriptor.AutoCloseInputStream(
+                automation.executeShellCommand(restoreCommand)
+            ).use { it.readBytes() }
+        }
+    }
+
+    private fun assertComposerStaysAboveKeyboard() {
         lateinit var view: View
         val messages = (0 until 60).map {
             ConversationMessage(
@@ -117,6 +138,7 @@ class ConversationKeyboardTest {
     }
 
     private companion object {
+        const val KEYBOARD_SETTING = "show_ime_with_hard_keyboard"
         const val TIMEOUT = 10_000L
         const val SETTLE_MS = 300L
         const val MAX_GAP_DP = 48
