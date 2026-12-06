@@ -12,8 +12,17 @@ val versionParts = releaseVersion.split(".")
 require(versionParts.size == 3 && versionParts.all { it.matches(Regex("0|[1-9][0-9]{0,2}")) }) {
     "appVersion must be MAJOR.MINOR.PATCH with each number between 0 and 999"
 }
-val (majorVersion, minorVersion, patchVersion) = versionParts.map(String::toInt)
-val releaseVersionCode = majorVersion * 1_000_000 + minorVersion * 1_000 + patchVersion + 1
+val gitCommitCount =
+    providers.exec { commandLine("git", "rev-list", "--count", "HEAD") }.standardOutput.asText
+val buildNumber =
+    providers
+        .gradleProperty("buildNumber")
+        .orElse(gitCommitCount)
+        .get()
+        .trim()
+        .toInt()
+// Play rejects repeated version codes; the offset keeps codes above the old semver-based 1002.
+val releaseVersionCode = 10_000 + buildNumber
 
 android {
     namespace = "dev.intentapp.android"
@@ -32,6 +41,13 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric downloads Android runtime jars during tests; use the mirror too.
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2"
+            )
+        }
         animationsDisabled = true
         managedDevices.localDevices.create("pixel8Api34") {
             device = "Pixel 8"

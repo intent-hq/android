@@ -2,10 +2,10 @@ name: Tailcat library
 description: Build tailcat/libs/tailcatkit.aar from the intent-hq/ios commit in tailcat/source.ref.
 inputs:
   cache:
-    description: Reuse a cached AAR built from the same inputs. Release builds pass false.
+    description: Reuse a cached AAR built from the same inputs. Published builds pass false.
     default: 'true'
   save-cache:
-    description: Save a newly built AAR to the cache.
+    description: Save a newly built AAR to the cache, even when cache is false.
     default: 'false'
 runs:
   using: composite
@@ -13,14 +13,19 @@ runs:
     - name: Read pinned TailcatKit commit
       id: source
       shell: bash
-      run: echo "ref=$(tr -d '[:space:]' < tailcat/source.ref)" >> "$GITHUB_OUTPUT"
+      env:
+        INPUTS_HASH: ${{ hashFiles('scripts/build-tailcat.sh', 'tailcat/go/**') }}
+      run: |
+        ref=$(tr -d '[:space:]' < tailcat/source.ref)
+        echo "ref=$ref" >> "$GITHUB_OUTPUT"
+        echo "key=tailcat-$RUNNER_OS-$ref-$INPUTS_HASH" >> "$GITHUB_OUTPUT"
     - name: Restore Tailcat library
       id: cache
       if: inputs.cache == 'true'
       uses: actions/cache/restore@v4
       with:
         path: tailcat/libs
-        key: tailcat-${{ runner.os }}-${{ steps.source.outputs.ref }}-${{ hashFiles('scripts/build-tailcat.sh', 'tailcat/go/**') }}
+        key: ${{ steps.source.outputs.key }}
     - name: Install the NDK
       if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
@@ -47,8 +52,9 @@ runs:
         TAILCAT_SOURCE_DIR: ${{ github.workspace }}/tailcat-source/TailcatKit
       run: ./scripts/build-tailcat.sh
     - name: Save Tailcat library
-      if: inputs.cache == 'true' && inputs.save-cache == 'true' && steps.cache.outputs.cache-hit != 'true'
+      if: inputs.save-cache == 'true' && steps.cache.outputs.cache-hit != 'true'
+      continue-on-error: true
       uses: actions/cache/save@v4
       with:
         path: tailcat/libs
-        key: ${{ steps.cache.outputs.cache-primary-key }}
+        key: ${{ steps.source.outputs.key }}
