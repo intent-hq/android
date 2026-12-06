@@ -46,8 +46,21 @@ internal fun WorkspaceDetailScreen(
     val compact = configuration.screenWidthDp > configuration.screenHeightDp
     Column {
         CompactAppBar(
-            if (compact) workspace?.title ?: LocalWorkspaceTitle.current else "",
-            actions = actions
+            title = "",
+            actions = actions,
+            titleContent = if (compact) {
+                {
+                    WorkspaceTitleText(
+                        title = workspace?.title ?: LocalWorkspaceTitle.current,
+                        createdAt = workspace?.createdAt,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            } else {
+                null
+            }
         )
         if (!compact) WorkspaceHeading(workspace)
         IntentTabs(
@@ -76,8 +89,9 @@ private fun WorkspaceHeading(workspace: Workspace?) {
         ),
         verticalArrangement = Arrangement.spacedBy(HEADING_SPACING)
     ) {
-        Text(
-            workspace?.title ?: LocalWorkspaceTitle.current,
+        WorkspaceTitleText(
+            title = workspace?.title ?: LocalWorkspaceTitle.current,
+            createdAt = workspace?.createdAt,
             style = MaterialTheme.typography.headlineSmall,
             modifier = Modifier.semantics { heading() },
             maxLines = if (largeText) 2 else 3,

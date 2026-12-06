@@ -31,11 +31,12 @@ internal fun WorkspaceActionDialog(state: WorkspaceActionState, store: Workspace
                         enabled = !state.busy
                     )
                 } else {
+                    val displayTitle = workspaceDisplayTitle(workspace.title)
                     Text(
                         if (action == WorkspaceAction.Archive) {
-                            "Archive \"${workspace.title}\"? Active work will stop. You can unarchive it later."
+                            "Archive \"$displayTitle\"? Active work will stop. You can unarchive it later."
                         } else {
-                            "Delete \"${workspace.title}\"? This cannot be undone."
+                            "Delete \"$displayTitle\"? This cannot be undone."
                         }
                     )
                 }

@@ -27,10 +27,10 @@ internal fun TranscriptMetadata(message: ConversationMessage) {
         ConversationNoise.label(message) == null &&
         !message.isToolActivity()
     val author = if (message.role == "assistant") agent?.name ?: "Assistant" else message.role
-    val label = if (message.role == "assistant" && agent != null) {
+    val label = if ((message.role == "assistant" && agent != null) || sent) {
         transcriptTimestamp(message.timestamp)
     } else {
-        "${if (sent) "Sent" else author} · ${transcriptTimestamp(message.timestamp)}"
+        "$author · ${transcriptTimestamp(message.timestamp)}"
     }
     Text(
         label,

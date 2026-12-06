@@ -1,10 +1,14 @@
 package dev.intentapp.android.smoke
 
+import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.hapticfeedback.HapticFeedback
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -77,11 +81,62 @@ class IntentLauncherTest {
         compose.runOnIdle { assertEquals(1, settings) }
     }
 
-    private fun content(settings: () -> Unit = {}) {
+    @Test
+    fun switcherAndMenuToggleTriggerExpectedHaptics() {
+        val recorded = mutableListOf<HapticFeedbackType>()
+        val haptics = object : HapticFeedback {
+            override fun performHapticFeedback(hapticFeedbackType: HapticFeedbackType) {
+                recorded += hapticFeedbackType
+            }
+        }
+        val expectedTick = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackType.SegmentTick
+        } else {
+            HapticFeedbackType.ContextClick
+        }
+        val expectedOpen = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackType.ToggleOn
+        } else {
+            HapticFeedbackType.ContextClick
+        }
+        val expectedClose = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            HapticFeedbackType.ToggleOff
+        } else {
+            HapticFeedbackType.KeyboardTap
+        }
+        content(haptics = haptics)
+        compose.runOnIdle { assertEquals(emptyList<HapticFeedbackType>(), recorded) }
+        compose.onNodeWithText("Recent").performClick()
+        compose.runOnIdle { assertEquals(emptyList<HapticFeedbackType>(), recorded) }
+        compose.onNodeWithText("Repo").performClick()
+        compose.onNodeWithText("Status").performClick()
+        compose.onNodeWithContentDescription("Open app launcher").performClick()
+        compose.onNodeWithText("Appearance: Light").performClick()
+        compose.onNodeWithContentDescription("Close app launcher").performClick()
+        compose.onNodeWithContentDescription("Open app launcher").performClick()
+        compose.onNodeWithContentDescription("Dismiss app launcher").performClick()
+        compose.runOnIdle {
+            assertEquals(
+                listOf(
+                    expectedTick,
+                    expectedTick,
+                    expectedOpen,
+                    expectedClose,
+                    expectedOpen,
+                    expectedClose
+                ),
+                recorded
+            )
+        }
+    }
+
+    private fun content(haptics: HapticFeedback? = null, settings: () -> Unit = {}) {
         compose.setContent {
             var dark by remember { mutableStateOf(false) }
             IntentTestTheme(dark) {
+                val baseHaptics = LocalHapticFeedback.current
                 CompositionLocalProvider(
+                    LocalHapticFeedback provides (haptics ?: baseHaptics),
                     LocalLauncherActions provides LauncherActions(
                         1,
                         if (dark) Appearance.Dark else Appearance.Light,

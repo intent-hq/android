@@ -37,6 +37,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
@@ -48,10 +49,18 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import dev.intentapp.android.R
+import dev.intentapp.android.design.performMenuToggle
 
 @Composable
 internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifier = Modifier) {
+    val haptics = LocalHapticFeedback.current
     var open by rememberSaveable { mutableStateOf(false) }
+    val setOpen: (Boolean) -> Unit = { next ->
+        if (next != open) {
+            open = next
+            haptics.performMenuToggle(next)
+        }
+    }
     var anchor by remember { mutableStateOf<Rect?>(null) }
     val transition = updateTransition(open, label = "Intent launcher")
     val progress by transition.animateFloat(
@@ -61,24 +70,24 @@ internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifie
         label = "Intent button morph"
     ) { if (it) 1f else 0f }
     val modal = transition.currentState || transition.targetState
-    BackHandler(open) { open = false }
+    BackHandler(open) { setOpen(false) }
     Box(
         modifier.size(80.dp).onGloballyPositioned { anchor = it.boundsInWindow() }
             .graphicsLayer { alpha = if (modal) 0f else 1f }
             .then(if (modal) Modifier.clearAndSetSemantics {} else Modifier)
     ) {
-        IntentLauncherButton(0f, false) { open = true }
+        IntentLauncherButton(0f, false) { setOpen(true) }
     }
     val bounds = anchor
     if (modal && bounds != null) {
         Dialog(
-            onDismissRequest = { open = false },
+            onDismissRequest = { setOpen(false) },
             properties = DialogProperties(
                 usePlatformDefaultWidth = false,
                 decorFitsSystemWindows = false
             )
         ) {
-            LauncherOverlay(actions, bounds, progress, open) { open = it }
+            LauncherOverlay(actions, bounds, progress, open, setOpen)
         }
     }
 }

@@ -223,9 +223,47 @@ class WorkspaceCreateTest {
         compose.onNodeWithContentDescription("Specialist").performClick()
         waitText("Specialist B")
         screenshot("creation-agent-menu-dark")
-        compose.onNodeWithText("Specialist B").performClick()
+        compose.onAllNodesWithText("Specialist B").onLast().performClick()
         compose.onNodeWithText("intent-hq/android").performClick()
         compose.waitUntil { workflow.draft.value.step == CreationStep.BRANCH }
+    }
+
+    @Test fun defaultsToDeveloperAndRemembersLastSelectedSpecialist() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val persistence = CreationDraftStore(context, UUID.randomUUID().toString())
+        val fake = CreateChoices()
+        val firstWorkflow = CreationWorkflow(
+            fake,
+            WorkspaceDraft(step = CreationStep.AGENT),
+            persistence::save,
+            initialLastSpecialist = persistence.loadLastSpecialist(),
+            persistLastSpecialist = persistence::saveLastSpecialist
+        )
+        var workflow by mutableStateOf(firstWorkflow)
+        compose.setContent { IntentTheme { WorkspaceCreateScreen(workflow, {}, {}) } }
+        waitText("Developer")
+        assertEquals("developer", workflow.draft.value.specialist)
+        choose("Specialist", "Specialist B")
+        assertEquals("b", workflow.draft.value.specialist)
+        assertEquals("b", persistence.loadLastSpecialist())
+        tap("Create")
+        compose.waitUntil { fake.created != null }
+        assertEquals(
+            "b",
+            (fake.created!!["initialAgent"] as JsonObject)["specialist"]
+                ?.toString()?.trim('"')
+        )
+        compose.runOnIdle {
+            workflow = CreationWorkflow(
+                fake,
+                WorkspaceDraft(step = CreationStep.AGENT),
+                persistence::save,
+                initialLastSpecialist = persistence.loadLastSpecialist(),
+                persistLastSpecialist = persistence::saveLastSpecialist
+            )
+        }
+        waitText("Specialist B")
+        assertEquals("b", workflow.draft.value.specialist)
     }
 
     private fun choose(field: String, option: String) {
@@ -298,7 +336,12 @@ private class CreateChoices : WorkspaceOperations {
 """
                 "settings.get" -> """{"path":"providers.enabled","value":null}"""
                 "host.providerAuthStatus" -> """{"providers":[{"id":"a","authenticated":true}]}"""
-                "specialist.list" -> """{"specialists":[{"id":"b","name":"Specialist B"}]}"""
+                "specialist.list" ->
+                    """
+{"specialists":[{"id":"architect","name":"Architect"},
+{"id":"developer","name":"Developer"},
+{"id":"b","name":"Specialist B"}]}
+"""
                 "models.list" ->
                     """
 {"models":[{"id":"model",

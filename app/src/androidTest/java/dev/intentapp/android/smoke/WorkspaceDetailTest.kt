@@ -1,5 +1,8 @@
 package dev.intentapp.android.smoke
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasScrollAction
@@ -139,6 +142,33 @@ class WorkspaceDetailTest {
             bounds,
             compose.onNodeWithText("Same title").fetchSemanticsNode().boundsInRoot.topLeft
         )
+    }
+
+    @Test
+    fun untitledWorkspaceShowsNewWorkspacePlaceholderUntilRenamed() {
+        var workspace by mutableStateOf(
+            Workspace(
+                "new-work",
+                "",
+                repositoryOwner = "intent-hq",
+                repositoryName = "android",
+                displayStatus = "in_progress"
+            )
+        )
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            IntentTestTheme(darkTheme = dark) {
+                WorkspaceDetailScreen(workspace) {}
+            }
+        }
+        compose.onNodeWithText("New Workspace").assertIsDisplayed()
+        screenshot("workspace-untitled-light")
+        compose.runOnIdle { dark = true }
+        compose.onNodeWithText("New Workspace").assertIsDisplayed()
+        screenshot("workspace-untitled-dark")
+        compose.runOnIdle { workspace = workspace.copy(title = "Android QoL fixes") }
+        compose.onNodeWithText("Android QoL fixes").assertIsDisplayed()
+        compose.onNodeWithText("New Workspace").assertDoesNotExist()
     }
 
     private fun screenshot(name: String) {

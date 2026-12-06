@@ -294,10 +294,11 @@ private fun WorkspaceRowTitle(workspace: Workspace) {
         Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(IntentSpacing.row)
     ) {
-        Text(
-            workspace.title,
-            modifier = Modifier.weight(1f).alignBy(FirstBaseline),
+        WorkspaceTitleText(
+            title = workspace.title,
+            createdAt = workspace.createdAt,
             style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+            modifier = Modifier.weight(1f).alignBy(FirstBaseline),
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )

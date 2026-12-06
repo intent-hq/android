@@ -243,14 +243,16 @@ class ConversationStatusTest {
                 }
             }
         }
-        compose.onNodeWithText("Sent ·", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Check the build.").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("conversation-thinking").assertIsDisplayed()
         compose.onNodeWithTag("conversation-working").assertDoesNotExist()
         screenshot("conversation-sent-thinking-dark")
         compose.runOnIdle { state.value = state.value.copy(isStreaming = false) }
         compose.onNodeWithTag("conversation-thinking").assertDoesNotExist()
         compose.onNodeWithTag("conversation-working").assertDoesNotExist()
-        compose.onNodeWithText("Sent ·", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Check the build.").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
         compose.onNodeWithText("Send").assertIsDisplayed()
         screenshot("conversation-sent-idle-dark")
     }

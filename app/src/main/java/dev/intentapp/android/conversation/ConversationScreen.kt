@@ -269,9 +269,9 @@ private fun TranscriptMessageContents(
         Modifier.fillMaxWidth().testTag("user-message-${message.id}")
             .background(
                 MaterialTheme.colorScheme.surfaceContainerHigh,
-                MaterialTheme.shapes.extraLarge
+                MaterialTheme.shapes.large
             )
-            .padding(12.dp)
+            .padding(USER_MESSAGE_PADDING)
     } else {
         Modifier
     }
@@ -452,6 +452,7 @@ private fun TranscriptText(text: String) {
     }
 }
 
-// iOS Conversation.Design: 12 between blocks in a message, 32 between transcript rows.
+// iOS Conversation.Design: 12 between blocks in a message, 32 between transcript rows, 20dp bubble.
 internal val MESSAGE_BLOCK_SPACING = 12.dp
 internal val TRANSCRIPT_ROW_SPACING = 32.dp
+private val USER_MESSAGE_PADDING = 20.dp
