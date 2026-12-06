@@ -123,9 +123,7 @@ See the [Android command-line build guide](https://developer.android.com/build/b
 
 ### Manual signing procedure
 
-Signing remains a manual release-owner step. Keep the keystore outside the repository and use interactive password prompts.
-The organization must choose the key owner, secure backup, upload key, and Play App Signing policy before distribution.
-CI has no signing secrets. Secret provisioning and alpha-channel integration need separate approval.
+For a local release, keep the upload keystore outside the repository and use interactive password prompts. SHV Labs manages the upload key and its backup. Google Play manages the app signing key.
 
 1. Obtain the approved keystore and alias from the release owner.
 2. Set `ANDROID_KEYSTORE` to its absolute path and `ANDROID_KEY_ALIAS` to its alias.
@@ -153,6 +151,30 @@ jarsigner -verify -verbose -certs /tmp/intent-signed.aab
 
 An AAB needs Play or bundletool to produce installable APKs. Do not use `apksigner` to sign an AAB.
 Do not put passwords in commands, Gradle properties, logs, or Git.
+
+### Publish to internal testing
+
+Update `appVersion` on `main` to a version code higher than the latest Play upload.
+From **Actions → Android release → Run workflow**, select **main** and run the workflow.
+The CLI equivalent is `gh workflow run release.yml --ref main`. The build runs the full
+release checks. A separate job signs that run's AAB, verifies its signature, and publishes
+it to the existing internal testing track for `dev.intentapp.android`. Testers use the same
+opt-in link for updates. Check the version code under **Play Console → Internal testing → Releases**.
+
+The `play-internal` GitHub environment allows deployments from the `main` branch. It holds:
+
+- Secrets `ANDROID_UPLOAD_KEYSTORE_BASE64` (the base64-encoded PKCS12 upload keystore)
+  and `ANDROID_UPLOAD_PASSWORD`. The signing alias is `intent-mobile-upload`.
+- Variables `PLAY_WORKLOAD_IDENTITY_PROVIDER` (the full Google Cloud provider resource name)
+  and `PLAY_SERVICE_ACCOUNT` (the publisher service account email).
+
+The Google Cloud project must have the Google Play Android Developer API enabled.
+The workload identity provider trusts this repository's manual release workflow on
+`main` in the `play-internal` environment. Its federated identity needs
+`roles/iam.workloadIdentityUser` on the publisher service account. In Play Console,
+grant that account **Release apps to testing tracks** for **Intent Mobile**.
+If a run loses its connection during publication, check Play Console for the version code
+before retrying. Google Play accepts each uploaded version code once.
 
 ### Google Play submission
 

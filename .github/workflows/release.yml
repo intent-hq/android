@@ -1,6 +1,7 @@
-name: Unsigned release artifacts
+name: Android release
 
 on:
+  workflow_dispatch:
   push:
     tags: ['v*']
 
@@ -13,7 +14,10 @@ concurrency:
 
 jobs:
   release:
+    if: github.event_name == 'push' || github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
+    outputs:
+      bundle_id: ${{ steps.bundle.outputs.artifact-id }}
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
@@ -21,6 +25,7 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
       - name: Check release version
+        if: github.event_name == 'push'
         env:
           RELEASE_TAG: ${{ github.ref_name }}
         run: |
@@ -53,11 +58,13 @@ jobs:
       - name: Check Play native requirements
         run: python3 scripts/check-release-bundle.py
       - name: Generate changelog
+        if: github.event_name == 'push'
         uses: orhun/git-cliff-action@v4
         with:
           version: v2.10.1
           args: --latest --output release-notes.md
       - name: Upload unsigned files and changelog
+        if: github.event_name == 'push'
         uses: actions/upload-artifact@v6
         with:
           name: intent-android-${{ github.ref_name }}-unsigned
@@ -67,3 +74,60 @@ jobs:
             app/build/outputs/bundle/release/app-release.aab
             app/build/outputs/apk/release/app-release-unsigned.apk
             release-notes.md
+      - name: Pass release bundle to publishing job
+        id: bundle
+        if: github.event_name == 'workflow_dispatch'
+        uses: actions/upload-artifact@v6
+        with:
+          name: play-bundle-${{ github.run_attempt }}
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish to Play internal testing
+    needs: release
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    environment: play-internal
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v6
+        with:
+          artifact-ids: ${{ needs.release.outputs.bundle_id }}
+          merge-multiple: true
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Sign and verify upload bundle
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          keystore=$(mktemp "$RUNNER_TEMP/upload-key.XXXXXXXX")
+          trap 'rm -f "$keystore"' EXIT
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore"
+          jarsigner -keystore "$keystore" -storepass:env STORE_PASSWORD \
+            -signedjar intent-mobile.aab app-release.aab intent-mobile-upload
+          jarsigner -verify -strict -keystore "$keystore" -storepass:env STORE_PASSWORD \
+            intent-mobile.aab intent-mobile-upload
+      - name: Authenticate to Google Cloud
+        id: auth
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
+      - name: Publish signed bundle to internal testing
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
+        with:
+          serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
+          packageName: dev.intentapp.android
+          releaseFiles: intent-mobile.aab
+          track: internal
+          status: completed
