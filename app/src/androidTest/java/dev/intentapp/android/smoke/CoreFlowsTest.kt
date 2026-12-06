@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isToggleable
@@ -240,7 +241,9 @@ class CoreFlowsTest {
                     JsonPrimitive("Check the Android build."),
                     (request.params as JsonObject)["content"]
                 )
-                compose.onNodeWithContentDescription("Message").assertTextEquals("Message", "")
+                compose.onNodeWithContentDescription("Message")
+                    .assertTextEquals("Message", "")
+                    .assertIsNotFocused()
                 compose.onNodeWithText("Sent · Waiting for the transcript").assertIsDisplayed()
                 screenshots("conversation")
             }

@@ -105,6 +105,9 @@ class WorkspaceDetailTest {
                 )
             }
         }
+        compose.onNodeWithText("#42").assertIsDisplayed()
+        compose.onNodeWithText("PR #42", substring = true).assertDoesNotExist()
+        screenshot("workspace-recent-pr")
         compose.onNodeWithText("Repo").performClick().assertIsSelected()
         screenshot("workspace-repository-groups")
         compose.onNodeWithText("Status").performClick().assertIsSelected()

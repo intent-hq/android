@@ -26,6 +26,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -61,6 +63,8 @@ fun ConversationComposer(
 ) {
     val photoState = photos?.state?.collectAsState()?.value
     val hasContent = draft.text.isNotBlank() || photoState?.photos?.isNotEmpty() == true
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Column(Modifier.heightIn(max = 120.dp).verticalScroll(rememberScrollState())) {
             state.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
@@ -118,7 +122,11 @@ fun ConversationComposer(
                             photoState?.ready != false
                         ),
                         onClick = {
-                            if (onSend(draft.text) && clearOnSend) draft.text = ""
+                            if (onSend(draft.text)) {
+                                if (clearOnSend) draft.text = ""
+                                focusManager.clearFocus()
+                                keyboard?.hide()
+                            }
                         }
                     ) {
                         Icon(

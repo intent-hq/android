@@ -1,12 +1,10 @@
 package dev.intentapp.android.workspaces
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -289,33 +287,34 @@ private fun WorkspaceRow(workspace: Workspace, showRepo: Boolean = true) {
 @Composable
 private fun WorkspaceRowMetadata(workspace: Workspace, showRepo: Boolean) {
     val repo = if (showRepo) workspaceRepository(workspace) else null
-    val pr = workspacePrLabel(workspace)
-    val archived = workspace.archived || workspace.status.equals("Archived", true)
-    if (repo == null && pr == null && !archived) return
-    FlowRow(
+    val pr = workspacePrBadge(workspace)
+    if (repo == null && pr == null) return
+    Row(
+        Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(IntentSpacing.medium),
-        verticalArrangement = Arrangement.spacedBy(IntentSpacing.small),
-        itemVerticalAlignment = Alignment.CenterVertically
+        verticalAlignment = Alignment.CenterVertically
     ) {
         repo?.let {
             Text(
                 it,
+                modifier = Modifier.weight(1f, fill = false),
                 style = MaterialTheme.typography.bodySmall,
                 color = IntentScreen.secondaryText,
                 maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
         }
-        pr?.let { WorkspaceBadge(it) }
-        if (archived) WorkspaceBadge("Archived")
+        pr?.let { WorkspacePrPill(it) }
     }
 }
 
 @Composable
 private fun WorkspaceRowTitle(workspace: Workspace) {
+    val archived = workspace.archived || workspace.status.equals("Archived", true)
     Row(
         Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.row)
+        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.row),
+        verticalAlignment = Alignment.Top
     ) {
         WorkspaceTitleText(
             title = workspace.title,
@@ -325,17 +324,21 @@ private fun WorkspaceRowTitle(workspace: Workspace) {
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
         )
-        workspaceRelativeTime(workspace)?.let { relative ->
-            Text(
-                relative,
-                modifier = Modifier
-                    .alignBy(FirstBaseline)
-                    .semantics { contentDescription = "Updated $relative" },
-                style = MaterialTheme.typography.bodySmall,
-                color = IntentScreen.secondaryText,
-                maxLines = 1,
-                softWrap = false
-            )
+        if (archived) {
+            WorkspaceArchivedPill()
+        } else {
+            workspaceRelativeTime(workspace)?.let { relative ->
+                Text(
+                    relative,
+                    modifier = Modifier
+                        .alignBy(FirstBaseline)
+                        .semantics { contentDescription = "Updated $relative" },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = IntentScreen.secondaryText,
+                    maxLines = 1,
+                    softWrap = false
+                )
+            }
         }
     }
 }
@@ -351,26 +354,6 @@ private fun workspaceStatusColor(status: WorkspaceDisplayStatus): Color = when (
     WorkspaceDisplayStatus.PrQueued, WorkspaceDisplayStatus.PrMerged
     -> MaterialTheme.colorScheme.tertiary
     else -> MaterialTheme.colorScheme.onSurfaceVariant
-}
-
-@Composable
-private fun WorkspaceBadge(label: String) {
-    Surface(
-        color = Color.Transparent,
-        contentColor = IntentScreen.secondaryText,
-        shape = CircleShape,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-    ) {
-        Text(
-            label,
-            modifier =
-            Modifier.padding(
-                horizontal = IntentSpacing.medium,
-                vertical = IntentSpacing.small
-            ),
-            style = MaterialTheme.typography.labelSmall
-        )
-    }
 }
 
 @Suppress("UnusedPrivateMember")
