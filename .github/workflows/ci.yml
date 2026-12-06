@@ -25,9 +25,13 @@ jobs:
     name: Android build, lint, and unit tests
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    env:
+      # Main pushes build the bundle that the release workflow publishes after CI passes.
+      PUBLISH: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
     steps:
       - uses: actions/checkout@v7
         with:
+          fetch-depth: 0
           persist-credentials: false
       - name: Set up JDK 21
         uses: actions/setup-java@v6
@@ -38,20 +42,36 @@ jobs:
         uses: android-actions/setup-android@v4
       - name: Install Android SDK packages
         run: sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;36.0.0"
-      # Main pushes save the archive; pull requests reuse it until tailcat/source.ref changes.
+      # Main pushes build from source and save the archive; pull requests reuse it
+      # until tailcat/source.ref changes.
       - name: Build or restore Tailcat library
         uses: ./.github/actions/tailcat
         with:
-          save-cache: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          cache: ${{ env.PUBLISH != 'true' }}
+          save-cache: ${{ env.PUBLISH }}
       - name: Set up Gradle cache
         uses: gradle/actions/setup-gradle@v6
         with:
           cache-provider: basic
           cache-read-only: ${{ github.ref != 'refs/heads/main' }}
       - name: Build, lint, and run unit tests
-        run: ./gradlew build ktlintCheck detekt test -Ptailcat.enabled=true
+        run: |
+          tasks=(build ktlintCheck detekt test)
+          if [[ "$PUBLISH" == true ]]; then tasks+=(:app:bundleRelease); fi
+          ./gradlew "${tasks[@]}" -Ptailcat.enabled=true -PbuildNumber="$(git rev-list --count HEAD)"
       - name: Check Play native requirements
         run: python3 scripts/check-release-bundle.py app/build/outputs/apk/release/app-release-unsigned.apk
+      - name: Check Play bundle native requirements
+        if: env.PUBLISH == 'true'
+        run: python3 scripts/check-release-bundle.py
+      - name: Keep bundle for internal testing
+        if: env.PUBLISH == 'true'
+        uses: actions/upload-artifact@v6
+        with:
+          name: play-bundle
+          path: app/build/outputs/bundle/release/app-release.aab
+          if-no-files-found: error
+          retention-days: 1
 
   instrumentation:
     name: Android emulator UI tests (API ${{ matrix.api }}, shard ${{ matrix.shard }})

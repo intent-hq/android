@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
   push:
     tags: ['v*']
-  # Publishes each main commit after its CI run passes, without repeating the checks.
+  # Publishes the bundle from each passing CI run on a main push.
   workflow_run:
     workflows: [CI]
     types: [completed]
@@ -19,12 +19,7 @@ concurrency:
 
 jobs:
   release:
-    if: >-
-      startsWith(github.ref, 'refs/tags/') ||
-      (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main') ||
-      (github.event_name == 'workflow_run' &&
-        github.event.workflow_run.event == 'push' &&
-        github.event.workflow_run.conclusion == 'success')
+    if: github.event_name != 'workflow_run' && (startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main')
     runs-on: ubuntu-24.04
     outputs:
       bundle_id: ${{ steps.bundle.outputs.artifact-id }}
@@ -32,7 +27,6 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
-          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           fetch-depth: 0
           persist-credentials: false
       - name: Check release version
@@ -65,12 +59,7 @@ jobs:
           cache-provider: basic
           cache-read-only: true
       - name: Build unsigned release files
-        env:
-          RUN_CHECKS: ${{ github.event_name != 'workflow_run' }}
-        run: |
-          tasks=(:app:bundleRelease :app:assembleRelease)
-          if [[ "$RUN_CHECKS" == true ]]; then tasks=(build ktlintCheck detekt test "${tasks[@]}"); fi
-          ./gradlew "${tasks[@]}" -Ptailcat.enabled=true -PbuildNumber="$(git rev-list --count HEAD)"
+        run: ./gradlew build ktlintCheck detekt test :app:bundleRelease :app:assembleRelease -Ptailcat.enabled=true -PbuildNumber="$(git rev-list --count HEAD)"
       - name: Check Play native requirements
         run: python3 scripts/check-release-bundle.py
       - name: Generate changelog
@@ -103,18 +92,33 @@ jobs:
   publish:
     name: Publish to Play internal testing
     needs: release
-    if: github.ref == 'refs/heads/main'
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/main' &&
+      (needs.release.result == 'success' ||
+        (github.event_name == 'workflow_run' &&
+          github.event.workflow_run.event == 'push' &&
+          github.event.workflow_run.conclusion == 'success'))
     environment: play-internal
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
+      actions: read
       contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v6
+      - name: Download bundle from this run
+        if: github.event_name != 'workflow_run'
+        uses: actions/download-artifact@v6
         with:
           artifact-ids: ${{ needs.release.outputs.bundle_id }}
           merge-multiple: true
+      - name: Download bundle from the CI run
+        if: github.event_name == 'workflow_run'
+        uses: actions/download-artifact@v6
+        with:
+          name: play-bundle
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

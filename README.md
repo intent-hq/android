@@ -91,7 +91,8 @@ or has a 64-bit native library without 16 KB page alignment, which Google Play r
 To update Tailcat, change `tailcat/source.ref` to a reviewed `intent-hq/ios` commit.
 It does not publish a GitHub Release, upload to Play, sign files, or join the desktop alpha release chain.
 Pull request CI builds with Tailcat and runs the same check on the release APK.
-It caches the AAR by the `tailcat/source.ref` commit and build inputs; only main pushes save the cache.
+It caches the AAR by the `tailcat/source.ref` commit and build inputs. Main pushes build it
+from source and save the cache.
 Release tags always build Tailcat from source.
 
 Set `appVersion` in `gradle.properties` before each release commit.
@@ -155,10 +156,11 @@ Do not put passwords in commands, Gradle properties, logs, or Git.
 ### Publish to internal testing
 
 Each push to `main` publishes to internal testing, like iOS does with TestFlight.
-When the CI workflow passes for a `main` push, the release workflow builds that commit's AAB
-without repeating the checks. A failed or cancelled CI run publishes nothing. A separate job
-signs the AAB, verifies its signature, and publishes it to the existing internal testing
-track for `dev.intentapp.android`.
+CI on a `main` push builds Tailcat from source, builds the release AAB, checks it, and keeps
+it as the `play-bundle` artifact for one day. When that CI run passes, the release workflow
+downloads the same AAB without rebuilding it. A failed or cancelled CI run publishes nothing.
+A separate job signs the AAB, verifies its signature, and publishes it to the existing
+internal testing track for `dev.intentapp.android`.
 Testers use the same opt-in link for updates. Check the version code under
 **Play Console → Internal testing → Releases**. When several merges land close together,
 CI cancels the older runs, so only the newest commit publishes.
