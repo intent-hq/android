@@ -41,6 +41,13 @@ android {
 
     testOptions {
         unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            // Robolectric downloads Android runtime jars during tests; use the mirror too.
+            it.systemProperty(
+                "robolectric.dependency.repo.url",
+                "https://maven-central.storage-download.googleapis.com/maven2"
+            )
+        }
         animationsDisabled = true
         managedDevices.localDevices.create("pixel8Api34") {
             device = "Pixel 8"
