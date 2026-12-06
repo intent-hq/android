@@ -4,8 +4,13 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,7 +165,10 @@ fun ConversationScreen(
     composer: @Composable () -> Unit = {}
 ) {
     Column(
-        modifier.padding(
+        // The root Scaffold already pads for the navigation bar.
+        modifier.windowInsetsPadding(
+            WindowInsets.ime.exclude(WindowInsets.navigationBars)
+        ).padding(
             horizontal = dev.intentapp.android.design.IntentSpacing.page,
             vertical = 12.dp
         ),
