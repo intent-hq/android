@@ -53,7 +53,7 @@ internal fun CreationAgent(
     var modelsLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(retry) {
+    LaunchedEffect(workflow, retry) {
         loading = true
         error = null
         try {
@@ -76,9 +76,7 @@ internal fun CreationAgent(
                         reasoning = current.reasoning.takeIf {
                             provider == current.provider
                         }.orEmpty(),
-                        specialist =
-                        current.specialist.takeIf { id -> loaded.specialists.any { it.id == id } }
-                            .orEmpty()
+                        specialist = workflow.resolveSpecialist(loaded.specialists)
                     )
                 )
             }
@@ -192,7 +190,7 @@ internal fun CreationAgent(
                     options?.specialists.orEmpty().map { CreationMenuChoice(it.id, it.name) },
                 draft.specialist,
                 enabled && !loading
-            ) { workflow.update(draft.copy(specialist = it)) }
+            ) { workflow.selectSpecialist(it) }
             if (!loading && error == null && providers.none { it.selectable }) {
                 Text("No providers are signed in", style = MaterialTheme.typography.labelMedium)
                 Text(

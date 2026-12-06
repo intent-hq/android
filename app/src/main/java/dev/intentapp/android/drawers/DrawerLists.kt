@@ -10,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -43,6 +41,8 @@ import dev.intentapp.android.design.LocalIntentDarkTheme
 import dev.intentapp.android.history.AgentHistoryStore
 import dev.intentapp.android.history.AgentVisit
 import dev.intentapp.android.history.historyIdentity
+import dev.intentapp.android.workspaces.formatRelativeTime
+import java.time.Instant
 
 @Composable
 fun ConnectionsDrawer(state: ConnectionState, onSelect: (String) -> Unit) {
@@ -122,7 +122,7 @@ private fun switcherSelection(): Color =
     if (LocalIntentDarkTheme.current) CharcoalGrey else Color.White
 
 @Composable
-@Suppress("LongMethod") // History header and connection-scoped selectable rows.
+@Suppress("LongMethod") // iOS AgentHistoryList: eyebrow header and selectable switcher rows.
 fun AgentHistoryDrawer(
     store: AgentHistoryStore,
     state: ConnectionState,
@@ -133,57 +133,115 @@ fun AgentHistoryDrawer(
     val titles = dev.intentapp.android.history.LocalHistoryWorkspaceTitles.current
     val saved = state.connections.associateBy { it.id }
     val visible = entries.filter { it.connectionId in saved }
-    LazyColumn(
-        Modifier.fillMaxSize(),
-        contentPadding = IntentScreen.pageInsets,
-        verticalArrangement = Arrangement.spacedBy(IntentScreen.itemSpacing)
+    Column(
+        Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(
+                start = SWITCHER_TRAILING_INSET,
+                end = IntentSpacing.page,
+                top = IntentSpacing.page,
+                bottom = IntentSpacing.page
+            ),
+        verticalArrangement = Arrangement.spacedBy(IntentSpacing.page, Alignment.CenterVertically)
     ) {
-        item {
-            Row(Modifier.fillMaxWidth()) {
-                Text(
-                    "Recent agents",
-                    Modifier.weight(1f).semantics { heading() },
-                    style = MaterialTheme.typography.titleMedium
-                )
-                if (visible.isNotEmpty()) {
-                    TextButton(
-                        onClick = store::clear,
-                        modifier = Modifier.semantics { contentDescription = "Clear agent history" }
-                    ) { Text("Clear") }
-                }
-            }
-        }
-        if (visible.isEmpty()) item { Text("Agents you open on any device appear here.") }
-        items(visible, key = { "${it.connectionId}/${it.agentId}" }) { visit ->
-            val current = visit.connectionId == state.activeId && visit.agentId == currentAgent
-            Column(
-                Modifier.fillMaxWidth().semantics {
-                    selected = current
-                }.testTag("history.${visit.connectionId}.${visit.agentId}")
-                    .clickable { onSelect(visit) }.padding(vertical = IntentScreen.itemSpacing)
-            ) {
-                val identity = visit.historyIdentity(
-                    state.activeId,
-                    titles,
-                    saved[visit.connectionId]?.displayName
-                )
-                Text(identity.title, style = MaterialTheme.typography.titleSmall)
-                if (identity.subtitle.isNotBlank()) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                "RECENT AGENTS",
+                Modifier.weight(1f).semantics { heading() },
+                style = MaterialTheme.typography.labelSmall,
+                color = IntentScreen.secondaryText
+            )
+            if (visible.isNotEmpty()) {
+                TextButton(
+                    onClick = store::clear,
+                    modifier = Modifier.semantics { contentDescription = "Clear agent history" }
+                ) {
                     Text(
-                        identity.subtitle,
-                        color = IntentScreen.secondaryText,
-                        style = MaterialTheme.typography.bodySmall
+                        "Clear",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IntentScreen.secondaryText
                     )
                 }
+            }
+        }
+        if (visible.isEmpty()) {
+            Text(
+                "Agents you open on any device appear here.",
+                style = MaterialTheme.typography.bodyLarge
+            )
+        } else {
+            Column(verticalArrangement = Arrangement.spacedBy(IntentSpacing.small)) {
+                visible.forEach { visit ->
+                    val current = visit.connectionId == state.activeId &&
+                        visit.agentId == currentAgent
+                    val identity = visit.historyIdentity(
+                        state.activeId,
+                        titles,
+                        saved[visit.connectionId]?.displayName
+                    )
+                    AgentHistoryRow(
+                        title = identity.title,
+                        subtitle = identity.subtitle,
+                        timestamp = formatRelativeTime(Instant.ofEpochMilli(visit.visitedAt)),
+                        active = current,
+                        modifier = Modifier.testTag(
+                            "history.${visit.connectionId}.${visit.agentId}"
+                        )
+                    ) { onSelect(visit) }
+                }
+            }
+        }
+    }
+}
+
+@Suppress("LongParameterList") // Title, subtitle, relative time, active state and tap action.
+@Composable
+private fun AgentHistoryRow(
+    title: String,
+    subtitle: String,
+    timestamp: String,
+    active: Boolean,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val shape = RoundedCornerShape(SWITCHER_ROW_RADIUS)
+    Row(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = SWITCHER_ROW_HEIGHT)
+            .clip(shape)
+            .background(if (active) switcherSelection() else Color.Transparent, shape)
+            .semantics { selected = active }
+            .clickable(onClick = onClick)
+            .padding(IntentSpacing.content),
+        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.content),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(
+                title,
+                style = MaterialTheme.typography.titleSmall,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (subtitle.isNotBlank()) {
                 Text(
-                    android.text.format.DateUtils.getRelativeTimeSpanString(
-                        visit.visitedAt
-                    ).toString() + if (current) " · Current agent" else "",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = IntentScreen.secondaryText
+                    subtitle,
+                    color = IntentScreen.secondaryText,
+                    style = MaterialTheme.typography.bodySmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
+        Text(
+            timestamp,
+            style = MaterialTheme.typography.bodySmall,
+            color = IntentScreen.secondaryText,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

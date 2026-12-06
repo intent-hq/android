@@ -1,0 +1,47 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="12dp"
+    android:height="12dp"
+    android:viewportWidth="12"
+    android:viewportHeight="12">
+    <!-- iOS Assets.xcassets/PullRequestOpen.imageset/PullRequestOpen.svg -->
+    <path
+        android:pathData="M2.50049 4.5C3.32892 4.5 4.00049 3.82843 4.00049 3C4.00049 2.17157 3.32892 1.5 2.50049 1.5C1.67206 1.5 1.00049 2.17157 1.00049 3C1.00049 3.82843 1.67206 4.5 2.50049 4.5Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M2.50049 4.375V7.47658"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.5 7.5C8.67157 7.5 8 8.17157 8 9C8 9.82843 8.67157 10.5 9.5 10.5C10.3284 10.5 11 9.82843 11 9C11 8.17157 10.3284 7.5 9.5 7.5Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M2.50098 7.5C1.67255 7.5 1.00098 8.17157 1.00098 9C1.00098 9.82843 1.67255 10.5 2.50098 10.5C3.3294 10.5 4.00098 9.82843 4.00098 9C4.00098 8.17157 3.3294 7.5 2.50098 7.5Z"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M9.50049 7.625L9.50049 4C9.50049 3.73478 9.39513 3.48043 9.2076 3.29289C9.02006 3.10536 8.76571 3 8.50049 3L6.00098 3"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M7.39697 4.5L6.07375 3.17678C5.97612 3.07915 5.97612 2.92085 6.07375 2.82322L7.39697 1.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.33"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="round" />
+</vector>

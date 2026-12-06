@@ -63,7 +63,7 @@ internal fun workspaceGroups(
                             !(workspace.archived || workspace.status.equals("Archived", true))
                         ) &&
                     listOfNotNull(
-                        workspace.title,
+                        workspaceDisplayTitle(workspace.title),
                         workspace.statusMessage,
                         workspaceRepository(workspace)
                     )

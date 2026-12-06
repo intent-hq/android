@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -243,15 +244,17 @@ class ConversationStatusTest {
                 }
             }
         }
-        compose.onNodeWithText("Sent ·", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Check the build.").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
         compose.onNodeWithTag("conversation-thinking").assertIsDisplayed()
         compose.onNodeWithTag("conversation-working").assertDoesNotExist()
         screenshot("conversation-sent-thinking-dark")
         compose.runOnIdle { state.value = state.value.copy(isStreaming = false) }
         compose.onNodeWithTag("conversation-thinking").assertDoesNotExist()
         compose.onNodeWithTag("conversation-working").assertDoesNotExist()
-        compose.onNodeWithText("Sent ·", substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Send").assertIsDisplayed()
+        compose.onNodeWithText("Check the build.").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithContentDescription("Send").assertDoesNotExist()
         screenshot("conversation-sent-idle-dark")
     }
 

@@ -35,15 +35,17 @@ val LocalChromeActions = staticCompositionLocalOf { emptyList<ChromeAction>() }
 val LocalChromeBack = staticCompositionLocalOf<(() -> Unit)?> { null }
 val LocalWorkspaceDetails =
     staticCompositionLocalOf<dev.intent.core.protocol.models.Workspace?> { null }
-val LocalWorkspaceTitle = staticCompositionLocalOf { "Workspace" }
+val LocalWorkspaceTitle = staticCompositionLocalOf { "" }
 
+@Suppress("LongParameterList")
 @Composable
 fun CompactAppBar(
     title: String,
     onBack: (() -> Unit)? = LocalChromeBack.current,
     actions: List<ChromeAction> = emptyList(),
     leading: (@Composable () -> Unit)? = null,
-    trailing: (@Composable () -> Unit)? = null
+    trailing: (@Composable () -> Unit)? = null,
+    titleContent: (@Composable () -> Unit)? = null
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(horizontal = IntentSpacing.page),
@@ -63,13 +65,17 @@ fun CompactAppBar(
         } else {
             Spacer(Modifier.size(48.dp))
         }
-        Text(
-            title,
-            Modifier.weight(1f).padding(horizontal = 8.dp),
-            style = MaterialTheme.typography.titleMedium,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis
-        )
+        if (titleContent != null) {
+            Box(Modifier.weight(1f).padding(horizontal = 8.dp)) { titleContent() }
+        } else {
+            Text(
+                title,
+                Modifier.weight(1f).padding(horizontal = 8.dp),
+                style = MaterialTheme.typography.titleMedium,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
         trailing?.invoke()
         ChromeActionsMenu(actions)
     }

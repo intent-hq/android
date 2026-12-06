@@ -19,7 +19,8 @@ data class AgentSpecialist(
     val description: String = "",
     val role: String? = null,
     val resolvedModel: String? = null,
-    val resolvedProvider: String? = null
+    val resolvedProvider: String? = null,
+    val icon: String? = null
 ) {
     fun defaultLabel(provider: String): String = if (resolvedProvider == provider &&
         resolvedModel != null
@@ -42,7 +43,9 @@ data class NewAgentOptions(
     val providers: List<CreationChoice>
 ) {
     val defaultSpecialist: AgentSpecialist?
-        get() = specialists.filter { it.role == "orchestrator" }.minByOrNull { it.id }
+        get() = specialists.firstOrNull { it.id.equals("developer", ignoreCase = true) }
+            ?: specialists.firstOrNull { it.name.equals("Developer", ignoreCase = true) }
+            ?: specialists.filter { it.role == "orchestrator" }.minByOrNull { it.id }
             ?: specialists.firstOrNull()
     val defaultProvider: CreationChoice?
         get() = providers.firstOrNull { it.id == "auggie" && it.selectable }
@@ -93,7 +96,8 @@ class NewAgentOptionsStore(private val operations: WorkspaceOperations) {
                     it.text("description").orEmpty(),
                     it.text("role"),
                     it.text("resolvedModel"),
-                    it.text("resolvedProvider")
+                    it.text("resolvedProvider"),
+                    it.text("icon")
                 )
             },
         providers = CreationOptionsStore(operations).loadProviders()

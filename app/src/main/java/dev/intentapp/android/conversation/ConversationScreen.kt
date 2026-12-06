@@ -3,6 +3,8 @@ package dev.intentapp.android.conversation
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
@@ -10,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -21,7 +24,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.tooling.preview.Preview
@@ -225,7 +231,6 @@ internal fun TranscriptMessage(
             messages.forEach {
                 androidx.compose.runtime.key(it.id) {
                     if (activity) {
-                        TranscriptMetadata(it)
                         ToolActivityBlocks(it.contentBlocks, hydrating) { block ->
                             block.id?.let { id -> onHydrate(it.id, id) }
                         }
@@ -265,59 +270,81 @@ private fun TranscriptMessageContents(
     var promptSent by androidx.compose.runtime.saveable.rememberSaveable(message.id) {
         mutableStateOf(false)
     }
-    val highlight = if (message.role == "user") {
-        Modifier.fillMaxWidth().testTag("user-message-${message.id}")
-            .background(
-                MaterialTheme.colorScheme.surfaceContainerHigh,
-                MaterialTheme.shapes.extraLarge
-            )
-            .padding(12.dp)
-    } else {
-        Modifier
-    }
-    Column(highlight, verticalArrangement = Arrangement.spacedBy(MESSAGE_BLOCK_SPACING)) {
-        TranscriptMetadata(message)
-        val sections = remember(presentation.blocks, message.isStreaming) {
-            if (message.role == "assistant") {
-                groupToolSections(
-                    transcriptSections(
-                        presentation.blocks,
-                        message.isStreaming == true
+    val body: @Composable (Modifier) -> Unit = { containerModifier ->
+        Column(
+            containerModifier,
+            verticalArrangement = Arrangement.spacedBy(MESSAGE_BLOCK_SPACING)
+        ) {
+            val sections = remember(presentation.blocks, message.isStreaming) {
+                if (message.role == "assistant") {
+                    groupToolSections(
+                        transcriptSections(
+                            presentation.blocks,
+                            message.isStreaming == true
+                        )
                     )
-                )
-            } else {
-                presentation.blocks.mapIndexed { index, block ->
-                    TranscriptSection("block:$index", blocks = listOf(block))
-                }
-            }
-        }
-        sections.forEach { section ->
-            androidx.compose.runtime.key(section.id) {
-                androidx.compose.runtime.CompositionLocalProvider(
-                    dev.intentapp.android.assistant.LocalProposalMessage provides message.id
-                ) {
-                    TranscriptSectionContent(
-                        section,
-                        section == sections.last(),
-                        hydrating
-                    ) { block ->
-                        block.id?.let { onHydrate(message.id, it) }
+                } else {
+                    presentation.blocks.mapIndexed { index, block ->
+                        TranscriptSection("block:$index", blocks = listOf(block))
                     }
                 }
             }
+            sections.forEach { section ->
+                androidx.compose.runtime.key(section.id) {
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        dev.intentapp.android.assistant.LocalProposalMessage provides message.id
+                    ) {
+                        TranscriptSectionContent(
+                            section,
+                            section == sections.last(),
+                            hydrating
+                        ) { block ->
+                            block.id?.let { onHydrate(message.id, it) }
+                        }
+                    }
+                }
+            }
+            if (showSuggestions && !promptSent && presentation.prompts.isNotEmpty()) {
+                val focusManager = LocalFocusManager.current
+                val keyboard = LocalSoftwareKeyboardController.current
+                PromptChips(
+                    presentation.prompts,
+                    suggestionsEnabled,
+                    Modifier.padding(top = TRANSCRIPT_ROW_SPACING - MESSAGE_BLOCK_SPACING)
+                ) { prompt ->
+                    if (!promptSent) {
+                        promptSent = onSuggestedPrompt(prompt)
+                        if (promptSent) {
+                            focusManager.clearFocus()
+                            keyboard?.hide()
+                        }
+                    }
+                }
+            }
+            message.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            message.metadata?.get("interruptReason")?.let { Text("Stopped: $it") }
+            message.metadata?.get("finishReason")?.let { Text("Finished: $it") }
         }
-        if (showSuggestions && !promptSent) {
-            PromptChips(
-                presentation.prompts,
-                suggestionsEnabled,
-                Modifier.padding(top = TRANSCRIPT_ROW_SPACING - MESSAGE_BLOCK_SPACING)
-            ) { prompt ->
-                if (!promptSent) promptSent = onSuggestedPrompt(prompt)
+    }
+    if (message.role == "user") {
+        // iOS WorkspaceUserBubbleLayout: trailing-aligned bubble up to 75% width, 20dp padding.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            val bubbleMaxWidth = maxWidth * USER_BUBBLE_MAX_WIDTH_FRACTION
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                body(
+                    Modifier
+                        .widthIn(max = bubbleMaxWidth)
+                        .testTag("user-message-${message.id}")
+                        .background(
+                            MaterialTheme.colorScheme.surfaceContainerHigh,
+                            MaterialTheme.shapes.large
+                        )
+                        .padding(USER_MESSAGE_PADDING)
+                )
             }
         }
-        message.error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-        message.metadata?.get("interruptReason")?.let { Text("Stopped: $it") }
-        message.metadata?.get("finishReason")?.let { Text("Finished: $it") }
+    } else {
+        body(Modifier.fillMaxWidth())
     }
 }
 
@@ -452,6 +479,8 @@ private fun TranscriptText(text: String) {
     }
 }
 
-// iOS Conversation.Design: 12 between blocks in a message, 32 between transcript rows.
+// iOS Conversation.Design: 12 between blocks in a message, 32 between transcript rows, 20dp bubble.
 internal val MESSAGE_BLOCK_SPACING = 12.dp
 internal val TRANSCRIPT_ROW_SPACING = 32.dp
+private val USER_MESSAGE_PADDING = 20.dp
+private const val USER_BUBBLE_MAX_WIDTH_FRACTION = 0.75f

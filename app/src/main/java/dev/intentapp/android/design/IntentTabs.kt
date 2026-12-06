@@ -24,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -36,6 +37,7 @@ fun IntentTabs(
     modifier: Modifier = Modifier
 ) {
     val colors = MaterialTheme.colorScheme
+    val haptics = LocalHapticFeedback.current
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
@@ -67,30 +69,49 @@ fun IntentTabs(
         Row(Modifier.fillMaxWidth().height(TabHeight).selectableGroup()) {
             titles.forEachIndexed { index, title ->
                 val selected = index == selectedIndex
-                Box(
-                    Modifier
-                        .weight(1f)
-                        .fillMaxHeight()
-                        .selectable(
-                            selected = selected,
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            role = Role.Tab,
-                            onClick = { onSelect(index) }
-                        )
-                        .padding(horizontal = IntentSpacing.small),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        title,
-                        style = labelStyle,
-                        color = if (selected) colors.surface else colors.onSurface,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
+                IntentTabItem(
+                    title = title,
+                    selected = selected,
+                    labelStyle = labelStyle,
+                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                    onClick = {
+                        if (!selected) haptics.performSelectionTick()
+                        onSelect(index)
+                    }
+                )
             }
         }
+    }
+}
+
+@Composable
+private fun IntentTabItem(
+    title: String,
+    selected: Boolean,
+    labelStyle: androidx.compose.ui.text.TextStyle,
+    modifier: Modifier,
+    onClick: () -> Unit
+) {
+    val colors = MaterialTheme.colorScheme
+    Box(
+        modifier
+            .selectable(
+                selected = selected,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                role = Role.Tab,
+                onClick = onClick
+            )
+            .padding(horizontal = IntentSpacing.small),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            title,
+            style = labelStyle,
+            color = if (selected) colors.surface else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 

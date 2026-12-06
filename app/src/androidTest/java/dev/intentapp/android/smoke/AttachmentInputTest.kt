@@ -87,7 +87,7 @@ class AttachmentInputTest {
             }
         }
         compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
-        compose.onNodeWithText("Send").assertIsEnabled().performClick()
+        compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
         compose.runOnIdle {
             assertEquals("", sent)
             assertEquals(1, attachments.state.value.photos.size)

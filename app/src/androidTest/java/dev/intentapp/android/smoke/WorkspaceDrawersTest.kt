@@ -224,7 +224,6 @@ class WorkspaceDrawersTest {
             compose.onNodeWithTag("drawer.Agent history").assertIsDisplayed()
             waitForHistory("history.first.agent", selected = true)
             compose.onNodeWithTag("history.first.agent").assertIsSelected()
-            compose.onNodeWithText("Current agent", substring = true).assertIsDisplayed()
             screenshot("conversation-history-light")
             compose.runOnIdle { dispatcher.onBackPressed() }
             compose.onNodeWithTag("drawer.Agent history").assertDoesNotExist()

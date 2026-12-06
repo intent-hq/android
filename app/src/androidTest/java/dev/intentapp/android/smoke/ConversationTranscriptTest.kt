@@ -211,12 +211,14 @@ class ConversationTranscriptTest {
             ConversationMessage(
                 "human",
                 "user",
-                listOf(ContentBlock("text", text = "Run the project tests."))
+                listOf(ContentBlock("text", text = "Run the project tests.")),
+                timestamp = "2026-10-28T02:00:00Z"
             ),
             ConversationMessage(
                 "reply",
                 "assistant",
-                listOf(ContentBlock("text", text = "I will run the tests and report the result."))
+                listOf(ContentBlock("text", text = "I will run the tests and report the result.")),
+                timestamp = "2026-10-28T02:01:00Z"
             )
         )
         compose.setContent {
@@ -228,9 +230,13 @@ class ConversationTranscriptTest {
             }
         }
         compose.onNodeWithTag("user-message-human").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2:00", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("2:01", substring = true).assertDoesNotExist()
         screenshot("user-highlight-light")
         compose.runOnIdle { dark.value = true }
         compose.onNodeWithTag("user-message-human").assertIsDisplayed()
+        compose.onNodeWithText("Sent ·", substring = true).assertDoesNotExist()
         screenshot("user-highlight-dark")
     }
 
@@ -374,10 +380,7 @@ class ConversationTranscriptTest {
         compose.onNodeWithText("First").assertIsDisplayed()
         compose.onNodeWithText("Result").performClick()
         compose.onNodeWithText("Done").assertDoesNotExist()
-        compose.onNodeWithText("Assistant ·", substring = true).performClick()
-        compose.onNodeWithText("Message details").assertIsDisplayed()
-        compose.onNodeWithText(timestamp, substring = true).assertIsDisplayed()
-        compose.onNodeWithText("Close").performClick()
+        compose.onNodeWithText("Assistant ·", substring = true).assertDoesNotExist()
         screenshot("transcript-groups")
     }
 

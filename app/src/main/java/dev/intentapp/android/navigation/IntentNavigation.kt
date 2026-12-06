@@ -98,7 +98,9 @@ fun IntentNavigation(
             RpcWorkspaceOperations(session),
             drafts?.load() ?: dev.intentapp.android.workspaces.WorkspaceDraft(),
             { drafts?.save(it) },
-            { AttachmentUploadService(RpcAttachmentClient(session), it) }
+            { AttachmentUploadService(RpcAttachmentClient(session), it) },
+            drafts?.loadLastSpecialist(),
+            { drafts?.saveLastSpecialist(it) }
         )
     }
     val creationPhotos =
@@ -190,7 +192,7 @@ fun IntentNavigation(
             repositoryLabel(workspaceState.workspaces.firstOrNull { it.id == selected }),
         LocalWorkspaceDetails provides workspaceState.workspaces.firstOrNull { it.id == selected },
         LocalWorkspaceTitle provides
-            (workspaceState.workspaces.firstOrNull { it.id == selected }?.title ?: "Workspace")
+            (workspaceState.workspaces.firstOrNull { it.id == selected }?.title.orEmpty())
     ) {
         Column(modifier) {
             when {
@@ -235,7 +237,9 @@ fun IntentNavigation(
                                 it
                         },
                         onDone = { transferring = false },
-                        workspaceTitle = selectedRow?.title ?: "Workspace",
+                        workspaceTitle = dev.intentapp.android.workspaces.workspaceDisplayTitle(
+                            selectedRow?.title
+                        ),
                         sourceState = if (LocalConnectionReady.current) {
                             dev.intent.core.protocol.session.SessionState.READY
                         } else {

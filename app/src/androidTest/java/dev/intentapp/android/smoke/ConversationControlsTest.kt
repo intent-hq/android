@@ -188,7 +188,7 @@ class ConversationControlsTest {
             val theme = if (darkTheme) "dark" else "light"
             compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
             compose.onNodeWithText("Stop response").assertDoesNotExist()
-            compose.onNodeWithText("Send").assertIsEnabled().performClick()
+            compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
             compose.runOnIdle { assertEquals("Keep this draft", sent.last()) }
             screenshot("stop-working-$theme", suffix = "")
             compose.onNodeWithContentDescription("Stop").performClick()
@@ -199,7 +199,7 @@ class ConversationControlsTest {
                 state.value = ConversationSendState()
             }
             compose.onNodeWithContentDescription("Stop").assertDoesNotExist()
-            compose.onNodeWithText("Send").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Send").assertIsDisplayed()
             screenshot("stop-idle-$theme", suffix = "")
         }
     }
@@ -244,7 +244,7 @@ class ConversationControlsTest {
                     }
                 }
                 compose.onNodeWithContentDescription("Stop").assertIsDisplayed()
-                compose.onNodeWithText("Send").assertIsEnabled().performClick()
+                compose.onNodeWithContentDescription("Send").assertIsEnabled().performClick()
                 compose.waitUntil(TIMEOUT) {
                     sends.state.value.attempts.singleOrNull()?.status == SendStatus.QUEUED
                 }

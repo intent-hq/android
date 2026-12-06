@@ -23,6 +23,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.Comment
@@ -143,6 +145,8 @@ private fun ReplyComposer(
     onReply: (String) -> Unit
 ) {
     val sending = threadId in state.sending
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     OutlinedTextField(
         value = state.drafts[threadId].orEmpty(),
         onValueChange = { onDraft(threadId, it) },
@@ -152,7 +156,11 @@ private fun ReplyComposer(
     )
     state.replyErrors[threadId]?.let { Text(it, color = MaterialTheme.colorScheme.error) }
     Button(
-        onClick = { onReply(threadId) },
+        onClick = {
+            focusManager.clearFocus()
+            keyboard?.hide()
+            onReply(threadId)
+        },
         enabled =
         !sending && !state.drafts[threadId].isNullOrBlank()
     ) {

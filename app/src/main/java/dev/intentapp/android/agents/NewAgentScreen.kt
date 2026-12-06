@@ -3,12 +3,17 @@ package dev.intentapp.android.agents
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,12 +23,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import dev.intentapp.android.design.AgentAvatar
 import dev.intentapp.android.design.IntentButton as Button
 import dev.intentapp.android.design.IntentScreen
-import dev.intentapp.android.design.IntentSection
+import dev.intentapp.android.design.IntentSpacing
 import dev.intentapp.android.design.IntentTextButton as TextButton
-import dev.intentapp.android.design.IntentTextField as OutlinedTextField
 import dev.intentapp.android.design.intentPageInsets
 import dev.intentapp.android.navigation.CompactAppBar
 import dev.intentapp.android.navigation.LocalChromeActions
@@ -102,46 +109,64 @@ fun NewAgentScreen(
     }
     BackHandler { back() }
     CompositionLocalProvider(LocalChromeActions provides emptyList()) {
-        Column(Modifier.fillMaxSize().imePadding()) {
-            CompactAppBar(
-                if (form.providerStep) "Provider & Model" else "New agent",
-                if (form.busy) null else back
-            )
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).intentPageInsets(),
-                verticalArrangement = Arrangement.spacedBy(IntentScreen.sectionSpacing)
-            ) {
-                when {
-                    form.loading -> CircularProgressIndicator()
-                    form.options == null -> TextButton(onClick = {
-                        form.retry++
-                    }) { Text("Retry choices") }
-                    form.providerStep -> ProviderStep(form)
-                    else -> SpecialistStep(form)
-                }
-            }
-            Column(Modifier.fillMaxWidth().intentPageInsets()) {
-                form.error?.let { Text(it, color = IntentScreen.error) }
-                Button(
-                    onClick = {
-                        if (!form.providerStep) {
-                            form.providerStep = true
-                        } else {
-                            scope.launch { form.create(store, workspaceId, onCreated) }
-                        }
-                    },
-                    enabled = canContinue(form),
-                    modifier = Modifier.fillMaxWidth()
+        Surface(
+            Modifier.fillMaxSize(),
+            color = IntentScreen.canvas,
+            contentColor = IntentScreen.text
+        ) {
+            Column(Modifier.fillMaxSize().imePadding()) {
+                CompactAppBar(
+                    if (form.providerStep) "Provider & Model" else "New agent",
+                    if (form.busy) null else back
+                )
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .intentPageInsets(),
+                    verticalArrangement = Arrangement.spacedBy(IntentScreen.sectionSpacing)
                 ) {
-                    Text(
-                        if (form.busy) {
-                            "Creating…"
-                        } else if (form.providerStep) {
-                            "Create agent"
-                        } else {
-                            "Next"
-                        }
-                    )
+                    when {
+                        form.loading -> LoadingRow("Loading specialists…")
+                        form.options == null -> TextButton(onClick = {
+                            form.retry++
+                        }) { Text("Retry choices") }
+                        form.providerStep -> ProviderStep(form)
+                        else -> SpecialistStep(form)
+                    }
+                }
+                Column(
+                    Modifier.fillMaxWidth().intentPageInsets(),
+                    verticalArrangement = Arrangement.spacedBy(IntentSpacing.medium)
+                ) {
+                    form.error?.let {
+                        Text(
+                            it,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = IntentScreen.error
+                        )
+                    }
+                    Button(
+                        onClick = {
+                            if (!form.providerStep) {
+                                form.providerStep = true
+                            } else {
+                                scope.launch { form.create(store, workspaceId, onCreated) }
+                            }
+                        },
+                        enabled = canContinue(form),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Text(
+                            if (form.busy) {
+                                "Creating…"
+                            } else if (form.providerStep) {
+                                "Create agent"
+                            } else {
+                                "Next"
+                            }
+                        )
+                    }
                 }
             }
         }
@@ -210,26 +235,38 @@ private fun LoadNewAgentOptions(store: NewAgentOptionsStore, form: NewAgentForm)
 
 @Composable
 private fun SpecialistStep(form: NewAgentForm) {
-    IntentSection("Name") {
-        OutlinedTextField(form.draft.name, {
-            form.nameEdited = true
-            form.draft = form.draft.copy(name = it)
-        }, label = { Text("Agent name") }, modifier = Modifier.fillMaxWidth())
+    AgentFormSection("Name") {
+        AgentNameField(
+            value = form.draft.name,
+            onValueChange = {
+                form.nameEdited = true
+                form.draft = form.draft.copy(name = it)
+            },
+            enabled = !form.busy
+        )
     }
-    IntentSection("Specialist") {
-        if (form.options?.specialists.isNullOrEmpty()) {
-            Text(
-                "No specialists are available on this host."
-            )
+    AgentFormSection("Specialist") {
+        val specialists = form.options?.specialists.orEmpty()
+        if (specialists.isEmpty()) {
+            AgentCardMessage("No specialists are available on this host.")
         }
-        form.options?.specialists?.forEach { specialist ->
-            AgentCreationChoice(specialist.name, specialist.id == form.draft.specialist, true) {
-                form.selectSpecialist(specialist.id)
-            }
-            if (specialist.id == form.draft.specialist &&
-                specialist.description.isNotEmpty()
+        specialists.forEachIndexed { index, specialist ->
+            AgentCreationChoice(
+                label = specialist.name,
+                selected = specialist.id == form.draft.specialist,
+                enabled = !form.busy,
+                subtitle = specialist.description,
+                leading = {
+                    AgentAvatar(
+                        agentId = specialist.id,
+                        specialist = specialist.id,
+                        icon = specialist.icon,
+                        size = SpecialistAvatarSize
+                    )
+                },
+                showsDivider = index < specialists.lastIndex
             ) {
-                Text(specialist.description)
+                form.selectSpecialist(specialist.id)
             }
         }
     }
@@ -237,63 +274,76 @@ private fun SpecialistStep(form: NewAgentForm) {
 
 @Composable
 private fun ProviderStep(form: NewAgentForm) {
-    IntentSection("Provider") {
-        if (form.options?.providers?.none { it.selectable } != false) {
-            Text("Enable and sign in to a provider in the Intent desktop app, then retry.")
+    val providers = form.options?.providers.orEmpty()
+    AgentFormSection("Provider") {
+        if (providers.none { it.selectable }) {
+            AgentCardMessage(
+                "Enable and sign in to a provider in the Intent desktop app, then retry."
+            )
         }
-        form.options?.providers?.forEach { provider ->
+        providers.forEachIndexed { index, provider ->
             AgentCreationChoice(
-                provider.name,
-                provider.id == form.draft.provider,
-                !form.busy && provider.selectable
+                label = provider.name,
+                selected = provider.id == form.draft.provider,
+                enabled = !form.busy && provider.selectable,
+                showsDivider = index < providers.lastIndex
             ) {
                 form.selectProvider(provider.id)
             }
         }
-        TextButton(onClick = { form.retry++ }, enabled = !form.busy) { Text("Reload providers") }
     }
+    TextButton(onClick = { form.retry++ }, enabled = !form.busy) { Text("Reload providers") }
     if (form.draft.provider.isNotEmpty()) ModelStep(form)
 }
 
 @Composable
 private fun ModelStep(form: NewAgentForm) {
     val specialist = form.options?.specialists?.firstOrNull { it.id == form.draft.specialist }
-    IntentSection("Model") {
-        if (form.loadingModels) {
-            CircularProgressIndicator()
-        } else if (form.models.isEmpty() && form.modelError == null) {
-            Text("The host default model will be used.")
-        } else {
-            AgentCreationChoice(
-                specialist?.defaultLabel(form.draft.provider) ?: "Host default",
-                form.draft.model.isEmpty(),
-                !form.busy
-            ) {
-                form.draft = form.draft.copy(model = "", reasoning = "")
-            }
-            form.models.forEach { model ->
-                AgentCreationChoice(model.name, model.id == form.draft.model, !form.busy) {
-                    form.draft = form.draft.copy(model = model.id, reasoning = "")
+    AgentFormSection("Model") {
+        when {
+            form.loadingModels -> LoadingRow("Loading models…")
+            form.models.isEmpty() && form.modelError == null ->
+                AgentCardMessage("The host default model will be used.")
+            else -> {
+                AgentCreationChoice(
+                    label = specialist?.defaultLabel(form.draft.provider) ?: "Host default",
+                    selected = form.draft.model.isEmpty(),
+                    enabled = !form.busy,
+                    showsDivider = form.models.isNotEmpty()
+                ) {
+                    form.draft = form.draft.copy(model = "", reasoning = "")
                 }
-            }
-            form.modelError?.let {
-                Text(it, color = IntentScreen.error)
-                TextButton(onClick = {
-                    form.modelRetry++
-                }, enabled = !form.busy) { Text("Retry models") }
+                form.models.forEachIndexed { index, model ->
+                    AgentCreationChoice(
+                        label = model.name,
+                        selected = model.id == form.draft.model,
+                        enabled = !form.busy,
+                        showsDivider = index < form.models.lastIndex
+                    ) {
+                        form.draft = form.draft.copy(model = model.id, reasoning = "")
+                    }
+                }
+                form.modelError?.let {
+                    AgentCardMessage(it, isError = true)
+                    TextButton(
+                        onClick = { form.modelRetry++ },
+                        enabled = !form.busy,
+                        modifier = Modifier.padding(horizontal = IntentSpacing.medium)
+                    ) { Text("Retry models") }
+                }
             }
         }
     }
     val levels = form.models.firstOrNull { it.id == form.draft.model }?.effortLevels.orEmpty()
     if (levels.isNotEmpty() && !form.loadingModels) {
-        IntentSection("Reasoning") {
-            (listOf("") + levels).forEach { level ->
+        val options = listOf("") + levels
+        AgentFormSection("Reasoning") {
+            options.forEachIndexed { index, level ->
                 AgentCreationChoice(
-                    level.ifEmpty {
-                        "Auto"
-                    },
-                    level == form.draft.reasoning,
-                    !form.busy
+                    label = level.ifEmpty { "Auto" },
+                    selected = level == form.draft.reasoning,
+                    enabled = !form.busy,
+                    showsDivider = index < options.lastIndex
                 ) {
                     form.draft = form.draft.copy(reasoning = level)
                 }
@@ -301,3 +351,24 @@ private fun ModelStep(form: NewAgentForm) {
         }
     }
 }
+
+@Composable
+private fun LoadingRow(label: String) {
+    Row(
+        Modifier.padding(horizontal = LoadingHorizontalPadding, vertical = LoadingVerticalPadding),
+        horizontalArrangement = Arrangement.spacedBy(IntentSpacing.row),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        CircularProgressIndicator(Modifier.size(LoadingSpinnerSize), strokeWidth = 2.dp)
+        Text(
+            label,
+            style = MaterialTheme.typography.bodySmall,
+            color = IntentScreen.secondaryText
+        )
+    }
+}
+
+private val SpecialistAvatarSize = 36.dp
+private val LoadingHorizontalPadding = 20.dp
+private val LoadingVerticalPadding = 14.dp
+private val LoadingSpinnerSize = 18.dp

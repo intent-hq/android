@@ -46,6 +46,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.design.IntentScreen
+import dev.intentapp.android.design.LocalIntentDarkTheme
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.CancellationException
@@ -190,8 +191,10 @@ fun WorkspaceDrawers(historyOnly: Boolean = false, content: @Composable () -> Un
                 }
             )
         }
+        val drawerBackground =
+            if (LocalIntentDarkTheme.current) IntentScreen.surface else IntentScreen.canvas
         Box(
-            Modifier.fillMaxSize().background(IntentScreen.surface)
+            Modifier.fillMaxSize().background(drawerBackground)
                 .then(
                     if (historyOnly) {
                         Modifier

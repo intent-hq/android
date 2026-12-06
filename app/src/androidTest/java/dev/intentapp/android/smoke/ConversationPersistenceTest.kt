@@ -14,7 +14,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.onNodeWithContentDescription
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.text.AnnotatedString
@@ -122,7 +121,7 @@ class ConversationPersistenceTest {
             compose.onNodeWithContentDescription(
                 "Message"
             ).assertTextEquals("Keep across navigation")
-            compose.onNodeWithText("Send").performClick()
+            compose.onNodeWithContentDescription("Send").performClick()
             compose.waitUntil(TIMEOUT) {
                 ConversationDraftStore(context, "account").draft("w", "a").text.isEmpty()
             }

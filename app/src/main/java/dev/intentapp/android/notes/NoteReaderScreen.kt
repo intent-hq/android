@@ -1,5 +1,6 @@
 package dev.intentapp.android.notes
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -53,7 +55,7 @@ fun NoteReaderScreen(
     val onNote = onNoteSelected ?: LocalMarkdownNoteLink.current
     val enabled = !state.saving && !state.loading && state.error == null
     val notes = state.relatedNotes.filterNot { it.id == state.note?.id } + listOfNotNull(state.note)
-    Column(modifier.fillMaxSize()) {
+    Column(modifier.fillMaxSize().background(IntentScreen.canvas)) {
         CompactAppBar(
             state.note?.title ?: "Note",
             actions = listOf(ChromeAction("Refresh", run = onRetry)) + actions
@@ -68,7 +70,13 @@ fun NoteReaderScreen(
             }
             state.note?.let { note ->
                 if (note.tags.isNotEmpty()) {
-                    item { Text(note.tags.joinToString(" · ") { "#$it" }) }
+                    item {
+                        Text(
+                            note.tags.joinToString(" · ") { "#$it" },
+                            style = MaterialTheme.typography.labelMedium,
+                            color = IntentScreen.secondaryText
+                        )
+                    }
                 }
                 if (note.metadata?.task != null) {
                     item {
@@ -162,8 +170,8 @@ private fun InlineNoteTask(
     } else {
         val linked = notes.firstOrNull { it.id == linkedId && !it.isArchived }
         Surface(
-            color = MaterialTheme.colorScheme.surfaceVariant,
-            shape = MaterialTheme.shapes.small,
+            color = IntentScreen.surface,
+            shape = RoundedCornerShape(LinkedTaskCardRadius),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -186,6 +194,8 @@ private fun InlineNoteTask(
         }
     }
 }
+
+private val LinkedTaskCardRadius = 16.dp
 
 @Suppress("UnusedPrivateMember", "MagicNumber") // Invoked by Android Studio; fixture line numbers.
 @Preview(showBackground = true)

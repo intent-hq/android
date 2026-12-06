@@ -10,6 +10,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isToggleable
@@ -122,7 +123,7 @@ class CoreFlowsTest {
             compose.onNodeWithText("· Read-only", substring = true).assertIsDisplayed()
             screenshots("connection-reconnecting-details")
             compose.onNodeWithText("Back to Home").performClick()
-            compose.onNodeWithText("Return to workspace").performClick()
+            compose.onNodeWithText("desktop.test:443").performClick()
             compose.onNodeWithText("Android smoke workspace").assertIsDisplayed()
             assertEquals(admitted, controller.state.value.session)
             connectionState(SessionState.READY)
@@ -226,11 +227,11 @@ class CoreFlowsTest {
                         ConversationComposer(state, { sends.send(it) }, {}, { _, _ -> false })
                     }
                 }
-                compose.onNodeWithText("Send").assertIsNotEnabled()
+                compose.onNodeWithContentDescription("Send").assertDoesNotExist()
                 compose.onNodeWithContentDescription(
                     "Message"
                 ).performTextInput("Check the Android build.")
-                compose.onNodeWithText("Send").performClick()
+                compose.onNodeWithContentDescription("Send").performClick()
                 compose.waitUntil(TIMEOUT) {
                     sends.state.value.attempts.singleOrNull()?.status ==
                         SendStatus.ACCEPTED
@@ -240,7 +241,9 @@ class CoreFlowsTest {
                     JsonPrimitive("Check the Android build."),
                     (request.params as JsonObject)["content"]
                 )
-                compose.onNodeWithContentDescription("Message").assertTextEquals("Message", "")
+                compose.onNodeWithContentDescription("Message")
+                    .assertTextEquals("Message", "")
+                    .assertIsNotFocused()
                 compose.onNodeWithText("Sent · Waiting for the transcript").assertIsDisplayed()
                 screenshots("conversation")
             }

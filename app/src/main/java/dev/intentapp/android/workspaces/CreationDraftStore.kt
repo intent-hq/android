@@ -14,6 +14,7 @@ class CreationDraftStore(context: Context, connectionScope: String) {
         it.mkdirs()
     }
     private val file = File(directory, "draft.json")
+    private val specialistFile = File(directory, "last-specialist.txt")
     private val json = Json { ignoreUnknownKeys = true }
     fun load(): WorkspaceDraft = runCatching {
         json.decodeFromString<WorkspaceDraft>(file.readText())
@@ -24,5 +25,16 @@ class CreationDraftStore(context: Context, connectionScope: String) {
         val temporary = File(directory, "draft.tmp")
         temporary.writeText(json.encodeToString(draft))
         check(temporary.renameTo(file)) { "Cannot save creation draft" }
+    }
+
+    fun loadLastSpecialist(): String? = runCatching {
+        if (specialistFile.isFile) specialistFile.readText() else null
+    }.getOrNull()
+
+    @Synchronized
+    fun saveLastSpecialist(specialistId: String) {
+        val temporary = File(directory, "last-specialist.tmp")
+        temporary.writeText(specialistId)
+        check(temporary.renameTo(specialistFile)) { "Cannot save last specialist" }
     }
 }

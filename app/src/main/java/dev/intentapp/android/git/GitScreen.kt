@@ -1,5 +1,6 @@
 package dev.intentapp.android.git
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,7 +56,7 @@ fun GitScreen(
     val sections = GitSections(hiddenSections) { id ->
         hiddenSections = if (id in hiddenSections) hiddenSections - id else hiddenSections + id
     }
-    Column(Modifier.fillMaxSize()) {
+    Column(Modifier.fillMaxSize().background(IntentScreen.canvas)) {
         WorkspaceSectionAppBar("Changes")
         RefreshableList(state.loading, onRefresh) {
             if (state.loading && state.commits.isEmpty() && state.status.files.isEmpty()) {
