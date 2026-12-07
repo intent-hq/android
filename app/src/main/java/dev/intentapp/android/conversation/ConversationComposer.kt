@@ -1,5 +1,7 @@
 package dev.intentapp.android.conversation
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -26,13 +28,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.Question
 import dev.intent.core.protocol.models.QuestionOption
@@ -88,71 +93,138 @@ fun ConversationComposer(
             shape = composerShape,
             color = MaterialTheme.colorScheme.surface
         ) {
-            Row(
-                Modifier
-                    .heightIn(min = COMPOSER_MIN_HEIGHT)
-                    .padding(end = if (active) IntentSpacing.medium else IntentSpacing.small),
-                horizontalArrangement = Arrangement.spacedBy(IntentSpacing.small),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                TextField(
-                    draft.text,
-                    { draft.text = it },
-                    Modifier.weight(1f).padding(start = COMPOSER_EXTRA_INSET)
-                        .semantics { contentDescription = "Message" },
-                    placeholder = { Text("Message") },
-                    textStyle = MaterialTheme.typography.bodyLarge,
-                    maxLines = 4,
-                    shape = composerShape,
-                    colors = TextFieldDefaults.colors(
-                        focusedContainerColor = Color.Transparent,
-                        unfocusedContainerColor = Color.Transparent,
-                        focusedIndicatorColor = Color.Transparent,
-                        unfocusedIndicatorColor = Color.Transparent,
-                        cursorColor = MaterialTheme.colorScheme.onSurface
+            val style = MaterialTheme.typography.bodyLarge
+            val textMeasurer = rememberTextMeasurer()
+            val text = draft.text
+            val singleLineWidth = textMeasurer.measure(
+                text,
+                style,
+                softWrap = false,
+                maxLines = 1
+            ).size.width
+            ComposerLayout(
+                singleLineWidth = singleLineWidth,
+                hasNewline = '\n' in text || '\r' in text,
+                active = active,
+                editor = { modifier ->
+                    TextField(
+                        draft.text,
+                        { draft.text = it },
+                        modifier
+                            .semantics { contentDescription = "Message" },
+                        placeholder = { Text("Message") },
+                        textStyle = style,
+                        shape = composerShape,
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            cursorColor = MaterialTheme.colorScheme.onSurface
+                        )
                     )
-                )
-                photos?.let { PhotoPicker(it) }
-                if (hasContent) {
-                    ComposerActionButton(
-                        label = "Send",
-                        enabled = state.canSendDraft(
-                            clearOnSend,
-                            hasContent,
-                            photoState?.ready != false
-                        ),
-                        onClick = {
-                            if (onSend(draft.text)) {
-                                if (clearOnSend) draft.text = ""
-                                focusManager.clearFocus()
-                                keyboard?.hide()
+                },
+                controls = {
+                    photos?.let { PhotoPicker(it) }
+                    if (hasContent) {
+                        ComposerActionButton(
+                            label = "Send",
+                            enabled = state.canSendDraft(
+                                clearOnSend,
+                                hasContent,
+                                photoState?.ready != false
+                            ),
+                            onClick = {
+                                if (onSend(draft.text)) {
+                                    if (clearOnSend) draft.text = ""
+                                    focusManager.clearFocus()
+                                    keyboard?.hide()
+                                }
                             }
+                        ) {
+                            Icon(
+                                painterResource(R.drawable.ic_arrow_right),
+                                contentDescription = null,
+                                modifier = Modifier.size(22.dp),
+                                tint = MaterialTheme.colorScheme.onPrimary
+                            )
                         }
-                    ) {
-                        Icon(
-                            painterResource(R.drawable.ic_arrow_right),
-                            contentDescription = null,
-                            modifier = Modifier.size(22.dp),
-                            tint = MaterialTheme.colorScheme.onPrimary
-                        )
+                    }
+                    if (state.running) {
+                        ComposerActionButton(
+                            label = "Stop",
+                            enabled = !state.stopping,
+                            onClick = onStop
+                        ) {
+                            Box(
+                                Modifier.size(COMPOSER_STOP_SIZE)
+                                    .background(
+                                        MaterialTheme.colorScheme.onPrimary,
+                                        RoundedCornerShape(4.dp)
+                                    )
+                            )
+                        }
                     }
                 }
-                if (state.running) {
-                    ComposerActionButton(
-                        label = "Stop",
-                        enabled = !state.stopping,
-                        onClick = onStop
-                    ) {
-                        Box(
-                            Modifier.size(COMPOSER_STOP_SIZE)
-                                .background(
-                                    MaterialTheme.colorScheme.onPrimary,
-                                    RoundedCornerShape(4.dp)
-                                )
-                        )
-                    }
-                }
-            }
+            )
+        }
+    }
+}
+
+@Composable
+private fun ComposerLayout(
+    singleLineWidth: Int,
+    hasNewline: Boolean,
+    active: Boolean,
+    editor: @Composable (Modifier) -> Unit,
+    controls: @Composable () -> Unit
+) {
+    Layout(
+        content = {
+            editor(Modifier.padding(start = COMPOSER_EXTRA_INSET))
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(IntentSpacing.small),
+                verticalAlignment = Alignment.CenterVertically,
+                content = { controls() }
+            )
+        },
+        modifier = Modifier.animateContentSize(tween(COMPOSER_TRANSITION_MS), Alignment.BottomEnd)
+    ) { (textField, actions), constraints ->
+        val width = constraints.maxWidth
+        val trailing = (if (active) IntentSpacing.medium else IntentSpacing.small).roundToPx()
+        val buttons = actions.measure(
+            Constraints(
+                maxWidth = (width - trailing).coerceAtLeast(0),
+                maxHeight = constraints.maxHeight
+            )
+        )
+        val gap = if (buttons.width > 0) IntentSpacing.small.roundToPx() else 0
+        // Measure the compact slot even while stacked, so the wider editor cannot change the decision.
+        val compactWidth = (width - trailing - buttons.width - gap).coerceAtLeast(0)
+        val compactTextWidth =
+            compactWidth - COMPOSER_EXTRA_INSET.roundToPx() - 2 * 16.dp.roundToPx()
+        val stacked = hasNewline || singleLineWidth > compactTextWidth.coerceAtLeast(0)
+        val stackedWidth = (width - COMPOSER_EXTRA_INSET.roundToPx()).coerceAtLeast(0)
+        val editorWidth = if (stacked) stackedWidth else compactWidth
+        val availableHeight = constraints.maxHeight - if (stacked) buttons.height else 0
+        val editorConstraints = Constraints(
+            minWidth = editorWidth,
+            maxWidth = editorWidth,
+            maxHeight = minOf(120.dp.roundToPx(), availableHeight)
+        )
+        val field = textField.measure(editorConstraints)
+        val contentHeight =
+            if (stacked) field.height + buttons.height else maxOf(field.height, buttons.height)
+        val height = maxOf(contentHeight, COMPOSER_MIN_HEIGHT.roundToPx())
+            .coerceIn(constraints.minHeight, constraints.maxHeight)
+        layout(width, height) {
+            val fieldTop =
+                if (stacked) height - contentHeight else (height - field.height) / 2
+            field.placeRelative(0, fieldTop)
+            buttons.placeRelative(
+                width - trailing - buttons.width,
+                if (stacked) height - buttons.height else (height - buttons.height) / 2
+            )
         }
     }
 }
@@ -256,3 +328,4 @@ private val COMPOSER_ACTION_WIDTH = 48.dp
 private val COMPOSER_ACTION_HEIGHT = 40.dp
 private val COMPOSER_STOP_SIZE = 18.dp
 private const val COMPOSER_DISABLED_ALPHA = 0.4f
+private const val COMPOSER_TRANSITION_MS = 200

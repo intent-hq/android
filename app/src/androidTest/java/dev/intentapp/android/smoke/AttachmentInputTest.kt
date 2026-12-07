@@ -12,21 +12,27 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityOptionsCompat
 import androidx.core.content.FileProvider
@@ -34,6 +40,8 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.intent.core.protocol.attachments.AttachmentRpc
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.messageBlock
+import dev.intent.core.protocol.models.ContentBlock
+import dev.intent.core.protocol.models.ConversationMessage
 import dev.intent.core.protocol.models.WireJson
 import dev.intent.core.protocol.session.RpcSession
 import dev.intent.core.protocol.session.SessionState
@@ -41,9 +49,12 @@ import dev.intentapp.android.attachments.AndroidAttachmentSource
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.attachments.PhotoAttachments
 import dev.intentapp.android.attachments.PhotoPicker
+import dev.intentapp.android.conversation.ComposerDraft
 import dev.intentapp.android.conversation.ConversationComposer
+import dev.intentapp.android.conversation.ConversationScreen
 import dev.intentapp.android.conversation.ConversationSendState
 import dev.intentapp.android.conversation.ConversationSendStore
+import dev.intentapp.android.conversation.ConversationState
 import dev.intentapp.android.conversation.RpcConversationCommands
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.testing.createIntentComposeRule
@@ -65,6 +76,79 @@ import org.junit.Test
 class AttachmentInputTest {
     @get:Rule val compose = createIntentComposeRule()
     private val context get() = InstrumentationRegistry.getInstrumentation().targetContext
+
+    @Test
+    fun multilineComposerScreenshots() {
+        val attachments = store(UploadFixture())
+        val composerDraft = ComposerDraft()
+        var dark by mutableStateOf(false)
+        val messages = listOf(
+            ConversationMessage(
+                "demo",
+                "assistant",
+                listOf(ContentBlock("text", text = "Ready for your feedback."))
+            )
+        )
+        compose.setContent {
+            IntentTheme(darkTheme = dark) {
+                Scaffold { padding ->
+                    ConversationScreen(
+                        ConversationState(messages = messages, isLoading = false),
+                        {},
+                        { _, _ -> },
+                        {},
+                        Modifier.padding(padding)
+                    ) {
+                        ConversationComposer(
+                            ConversationSendState(),
+                            {
+                                attachments.consume()
+                                true
+                            },
+                            {},
+                            { _, _ -> false },
+                            photos = attachments,
+                            draft = composerDraft
+                        )
+                    }
+                }
+            }
+        }
+        for (theme in listOf("light", "dark")) {
+            compose.runOnIdle { dark = theme == "dark" }
+            val editor = compose.onNodeWithContentDescription("Message")
+            screenshot("composer-empty", theme, fullScreen = true)
+            var draft = "Thanks!"
+            compose.runOnIdle { composerDraft.text = draft }
+            editor.performTouchInput { click() }
+            screenshot("composer-single", theme, fullScreen = true)
+            val compact = editor.fetchSemanticsNode().boundsInRoot.width
+            while (editor.fetchSemanticsNode().boundsInRoot.width <= compact &&
+                draft.length < 150
+            ) {
+                draft += " more"
+                compose.runOnIdle { composerDraft.text = draft }
+            }
+            assertTrue(editor.fetchSemanticsNode().boundsInRoot.width > compact)
+            screenshot("composer-wrap", theme, fullScreen = true)
+            compose.runOnIdle {
+                composerDraft.text =
+                    (1..12).joinToString("\n") { "Line $it of the draft for this workspace." }
+            }
+            editor.performTouchInput { swipeUp() }
+            screenshot("composer-long", theme, fullScreen = true)
+            val file = uri("follow-up.txt", "Follow up".toByteArray())
+            attachments.addFiles(listOf(file.toString()))
+            compose.waitUntil(TIMEOUT) {
+                attachments.state.value.photos.isNotEmpty() && attachments.state.value.ready
+            }
+            compose.onNodeWithText("Attachment ready").assertIsDisplayed()
+            screenshot("composer-attachment", theme, fullScreen = true)
+            compose.onNodeWithContentDescription("Send").performClick()
+            compose.onNodeWithText("Message").assertIsDisplayed()
+            screenshot("composer-sent", theme, fullScreen = true)
+        }
+    }
 
     @Test
     fun attachmentOnlyDraftCanSendWhileResponseRuns() {
@@ -338,14 +422,20 @@ class AttachmentInputTest {
         return FileProvider.getUriForFile(context, "${context.packageName}.attachments", file)
     }
 
-    private fun screenshot(name: String) {
+    private fun screenshot(name: String, theme: String = "dark", fullScreen: Boolean = false) {
         compose.waitForIdle()
         val directory =
             InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")?.let(::File)
                 ?: File(context.externalMediaDirs.first(), "additional_test_output")
         check(directory.mkdirs() || directory.isDirectory)
-        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
-        File(directory, "$name-dark.png").outputStream().use {
+        val bitmap = if (fullScreen) {
+            val automation = InstrumentationRegistry.getInstrumentation().uiAutomation
+            automation.waitForIdle(250, TIMEOUT)
+            checkNotNull(automation.takeScreenshot())
+        } else {
+            compose.onRoot().captureToImage().asAndroidBitmap()
+        }
+        File(directory, "$name-$theme.png").outputStream().use {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         bitmap.recycle()
