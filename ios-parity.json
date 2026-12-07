@@ -1,8 +1,8 @@
 {
   "iosRepo": "intent-hq/ios",
-  "commit": "6d7addaeb272980786981ba74930faa145088b0a",
+  "commit": "f547633e64e4541c558bd07c5eff133d04975d71",
   "appVersion": "1.1.9",
-  "updatedAt": "2026-12-07T03:30:00Z",
+  "updatedAt": "2026-12-07T06:27:22Z",
   "composerMultilineParity": "Conversation drafts stack above trailing controls when they contain a newline or exceed the compact text width. Android measures the compact slot from the current controls even while stacked, keeps the same editor, and caps its scrolling height at 120dp.",
   "onboardingParity": "PairingScreen, ManualConnectionSheet, and PairingConfirmation match iOS PairingView and ManualTokenEntryView/ConnectionSheet 1:1: full-bleed centered Connect to Intent landing (without the top bar or extra footer copy on first-run onboarding), prominent Scan QR Code card with 64dp lime tile and iOS ConnectQR vector, transparent Manual Connection row with aligned 64dp surface tile and iOS ConnectManual vector, 44dp rounded Manual Connection bottom sheet with top-left Close button, uppercase eyebrow labels, three borderless 64dp surface fields (Host / Tailcat Address, Port, API Token with iOS clipboard paste and eye visibility icons), inline validation/probe error, and 64dp Connect button that immediately probes the TLS certificate and opens a single Verify Server Identity (Cancel / Trust & Connect) alert while keeping explicit Fetch certificate gating for untrusted deep links.",
   "workspaceHeaderFade": "The workspace list paints a theme-matched soft gradient below the grouping/search controls. It fades in with the initial scroll offset and keeps clipped rows from meeting a hard header edge without changing list padding or hit targets.",
