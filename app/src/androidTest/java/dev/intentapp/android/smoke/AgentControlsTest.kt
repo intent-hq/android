@@ -9,6 +9,7 @@ import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -126,15 +127,13 @@ class AgentControlsTest {
     @Test fun changesProviderModelAndReasoning() = connected {
         openConversation()
         menu("Select Model")
-        waitFor("Other provider")
-        compose.onNodeWithText("Other provider").performClick()
-        compose.onNodeWithText("Show models").performClick()
-        waitFor("New model")
-        compose.onNodeWithText("New model").performScrollTo().performClick()
-        compose.onNodeWithText("Reasoning").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
+        waitFor("Current")
+        screenshot("agent-model-settings-initial")
+        choose("Provider", "Other provider")
+        choose("Model", "New model")
+        compose.onNodeWithContentDescription("Cancel").assertIsDisplayed()
         compose.onNodeWithText("Save").assertIsDisplayed()
-        compose.onNodeWithText("high").performScrollTo().performClick()
+        choose("Reasoning", "high")
         screenshot("agent-model-settings-light")
         compose.onNodeWithText("Save").performClick()
         waitFor("Message")
@@ -150,8 +149,7 @@ class AgentControlsTest {
         )
         menu("Select Model")
         waitFor("New model")
-        compose.onNodeWithText("Show models").performClick()
-        compose.onNodeWithText("Provider default").performScrollTo().performClick()
+        choose("Model", "Provider default")
         compose.onNodeWithText("Save").performClick()
         waitFor("Message")
         assertEquals("default", request("agent.setModel")["modelId"]?.jsonPrimitive?.content)
@@ -170,18 +168,15 @@ class AgentControlsTest {
     ) {
         openConversation()
         menu("Select Model")
-        waitFor("Other provider")
-        compose.onNodeWithText("Other provider").performClick()
-        compose.onNodeWithText("Reasoning").assertIsDisplayed()
-        compose.onNodeWithText("Show models").performClick()
-        waitFor("Model choice 24")
-        compose.onNodeWithText("Scroll for more settings ↓").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").assertIsDisplayed()
-        compose.onNodeWithText("Save").assertIsDisplayed()
+        waitFor("Current")
+        choose("Provider", "Other provider")
+        compose.onNodeWithContentDescription("Model").performClick()
+        waitFor("Model choice 1")
         screenshot("agent-model-overflow-light")
         compose.onNodeWithText("Model choice 24").performScrollTo().performClick()
-        compose.onNodeWithText("Reasoning").assertIsDisplayed()
-        compose.onNodeWithText("Cancel").performClick()
+        compose.onNodeWithContentDescription("Reasoning").assertIsDisplayed()
+        compose.onNodeWithText("Save").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Cancel").performClick()
         assertFalse(server.requests.any { it.method == "agent.setModel" })
     }
 
@@ -197,6 +192,13 @@ class AgentControlsTest {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         bitmap.recycle()
+    }
+
+    private fun choose(field: String, option: String) {
+        compose.onNodeWithContentDescription(field).performClick()
+        waitFor(option)
+        compose.onAllNodes(hasText(option)).onLast().performClick()
+        compose.waitForIdle()
     }
 
     private fun openConversation() {
@@ -305,7 +307,7 @@ class AgentControlsTest {
             "agent.setModel" to "{}",
             "agent.update" to "{}",
             "providers.catalog" to
-                """{"providers":[{"id":"other","name":"Other provider","visible":true,"canBeDisabled":false}]}""",
+                """{"providers":[{"id":"other","shortName":"Other provider","visible":true,"canBeDisabled":false}]}""",
             "settings.get" to """{"path":"providers.enabled","value":null}""",
             "host.providerAuthStatus" to """{"providers":[{"id":"other","authenticated":true}]}""",
             "models.list" to
