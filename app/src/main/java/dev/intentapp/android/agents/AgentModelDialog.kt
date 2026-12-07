@@ -155,7 +155,7 @@ private fun ModelChoices(
                         expanded = false
                     },
                     enabled = enabled && choice.selectable,
-                    label = { Text(choice.name) }
+                    label = { Text(choice.label) }
                 )
             }
         }

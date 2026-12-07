@@ -35,6 +35,7 @@ import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentTextButton
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withContext
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -59,23 +60,9 @@ internal fun CreationAgent(
         try {
             val loaded = withContext(Dispatchers.IO) { workflow.options.load() }
             options = loaded
-            if (draft.submitted == null) {
-                val current = workflow.draft.value
-                val provider =
-                    current.provider.takeIf { id ->
-                        loaded.providers.any {
-                            it.id == id &&
-                                it.selectable
-                        }
-                    }
-                        ?: loaded.defaultProvider?.id.orEmpty()
+            if (workflow.draft.value.submitted == null) {
                 workflow.update(
-                    current.copy(
-                        provider = provider,
-                        model = current.model.takeIf { provider == current.provider }.orEmpty(),
-                        reasoning = current.reasoning.takeIf {
-                            provider == current.provider
-                        }.orEmpty(),
+                    workflow.resolveAgent(loaded).copy(
                         specialist = workflow.resolveSpecialist(loaded.specialists)
                     )
                 )
@@ -86,33 +73,37 @@ internal fun CreationAgent(
             error =
                 "Agent choices could not load. Check provider sign-in on the host, then retry."
         } finally {
-            loading =
-                false
+            if (isActive) loading = false
         }
     }
     LaunchedEffect(draft.provider, retry) {
         models = emptyList()
         modelsLoading = true
         modelError = null
+        val provider = draft.provider
         try {
-            if (draft.provider.isNotBlank()) {
-                models =
-                    withContext(Dispatchers.IO) { workflow.options.models(draft.provider) }
+            if (provider.isNotBlank()) {
+                models = withContext(Dispatchers.IO) { workflow.options.models(provider) }
             }
             val current = workflow.draft.value
-            if (current.submitted == null &&
-                current.model.isNotBlank() &&
-                models.none { it.id == current.model }
-            ) {
-                workflow.update(current.copy(model = "", reasoning = ""))
+            if (current.submitted == null && current.provider == provider) {
+                val model = models.firstOrNull { it.id == current.model }
+                val reasoning = current.reasoning.takeIf { it in model?.effortLevels.orEmpty() }
+                if (model?.id.orEmpty() != current.model ||
+                    reasoning.orEmpty() != current.reasoning
+                ) {
+                    workflow.update(
+                        current.copy(model = model?.id.orEmpty(), reasoning = reasoning.orEmpty())
+                    )
+                }
             }
         } catch (cancelled: kotlinx.coroutines.CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
             modelError = "Models could not load. Retry to use this provider."
         } finally {
-            modelsLoading =
-                false
+            // A blocking request outlives cancellation; only the current load may end loading.
+            if (isActive) modelsLoading = false
         }
     }
     val additions = photos?.state?.collectAsState()?.value
@@ -143,6 +134,9 @@ internal fun CreationAgent(
     }
     val efforts = models.firstOrNull { it.id == draft.model }?.effortLevels.orEmpty()
     val providers = options?.providers.orEmpty()
+    val defaultModelLabel = options?.specialists.orEmpty()
+        .firstOrNull { it.id == draft.specialist }
+        ?.defaultLabel(draft.provider) ?: "Provider default"
     val saved = draft.media.filter { item -> newMedia.none { it.key == item.key } }
     Column {
         CreationPromptCard(draft.prompt, { workflow.update(draft.copy(prompt = it)) }, enabled) {
@@ -200,24 +194,31 @@ internal fun CreationAgent(
             } else if (providers.isNotEmpty()) {
                 CreationOptionField(
                     "Provider",
-                    providers.map { CreationMenuChoice(it.id, it.name, it.selectable) },
+                    providers.map { CreationMenuChoice(it.id, it.label, it.selectable) },
                     draft.provider,
                     enabled
-                ) { workflow.update(draft.copy(provider = it, model = "", reasoning = "")) }
+                ) { if (it != draft.provider) workflow.selectAgent(it) }
                 CreationOptionField(
                     "Model",
-                    listOf(CreationMenuChoice("", "Default")) +
+                    listOf(CreationMenuChoice("", defaultModelLabel)) +
                         models.map { CreationMenuChoice(it.id, it.name) },
                     draft.model,
                     enabled && !modelsLoading
-                ) { workflow.update(draft.copy(model = it, reasoning = "")) }
+                ) { id ->
+                    val levels = models.firstOrNull { it.id == id }?.effortLevels.orEmpty()
+                    workflow.selectAgent(
+                        draft.provider,
+                        id,
+                        draft.reasoning.takeIf { it in levels }.orEmpty()
+                    )
+                }
                 CreationOptionField(
                     "Reasoning",
                     listOf(CreationMenuChoice("", "Auto")) +
                         efforts.map { CreationMenuChoice(it, it) },
                     draft.reasoning,
                     enabled && !modelsLoading
-                ) { workflow.update(draft.copy(reasoning = it)) }
+                ) { workflow.selectAgent(draft.provider, draft.model, it) }
                 if (efforts.isEmpty()) {
                     Text(
                         "Choose a model with reasoning options to override Auto.",

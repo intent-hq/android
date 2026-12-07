@@ -283,7 +283,7 @@ private fun ProviderStep(form: NewAgentForm) {
         }
         providers.forEachIndexed { index, provider ->
             AgentCreationChoice(
-                label = provider.name,
+                label = provider.label,
                 selected = provider.id == form.draft.provider,
                 enabled = !form.busy && provider.selectable,
                 showsDivider = index < providers.lastIndex
@@ -306,7 +306,7 @@ private fun ModelStep(form: NewAgentForm) {
                 AgentCardMessage("The host default model will be used.")
             else -> {
                 AgentCreationChoice(
-                    label = specialist?.defaultLabel(form.draft.provider) ?: "Host default",
+                    label = specialist?.defaultLabel(form.draft.provider) ?: "Provider default",
                     selected = form.draft.model.isEmpty(),
                     enabled = !form.busy,
                     showsDivider = form.models.isNotEmpty()

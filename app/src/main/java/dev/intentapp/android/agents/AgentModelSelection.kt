@@ -7,6 +7,7 @@ import dev.intent.core.protocol.models.Agent
 import dev.intentapp.android.workspaces.CreationChoice
 import dev.intentapp.android.workspaces.CreationOptionsStore
 import dev.intentapp.android.workspaces.WorkspaceOperations
+import dev.intentapp.android.workspaces.providerDisplayName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -65,7 +66,7 @@ class AgentModelSelection(
                     loaded
                 } else {
                     loaded.filterNot { it.id == saved.provider } +
-                        CreationChoice(saved.provider!!, saved.provider!!)
+                        CreationChoice(saved.provider!!, providerDisplayName(saved.provider!!))
                 }
         } catch (cancelled: CancellationException) {
             throw cancelled

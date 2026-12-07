@@ -27,7 +27,7 @@ data class AgentSpecialist(
     ) {
         "Default ($resolvedModel)"
     } else {
-        "Host default"
+        "Provider default"
     }
 }
 

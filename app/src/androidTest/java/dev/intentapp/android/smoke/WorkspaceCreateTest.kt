@@ -19,6 +19,8 @@ import dev.intentapp.android.attachments.PhotoAttachmentSource
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.testing.createIntentComposeRule
+import dev.intentapp.android.workspaces.CreationAgentChoice
+import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
 import dev.intentapp.android.workspaces.CreationRepository
 import dev.intentapp.android.workspaces.CreationStep
@@ -31,6 +33,7 @@ import java.io.File
 import java.util.UUID
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -266,6 +269,39 @@ class WorkspaceCreateTest {
         assertEquals("b", workflow.draft.value.specialist)
     }
 
+    @Test fun sendsHostProviderAndModelIdsAndRemembersThem() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val persistence = CreationDraftStore(context, UUID.randomUUID().toString())
+        val fake = CreateChoices()
+        fun reopen() = CreationWorkflow(
+            fake,
+            WorkspaceDraft(step = CreationStep.AGENT),
+            persistence::save,
+            lastAgent = CreationAgentMemory(persistence.loadLastAgent(), persistence::saveLastAgent)
+        )
+        var workflow by mutableStateOf(reopen())
+        compose.setContent { IntentTheme { WorkspaceCreateScreen(workflow, {}, {}) } }
+        waitText("Provider A")
+        choose("Provider", "Codex")
+        choose("Model", "GPT Codex")
+        choose("Reasoning", "low")
+        screenshot("creation-agent-codex")
+        tap("Create")
+        compose.waitUntil { fake.created != null }
+        val first = fake.created!!["initialAgent"] as JsonObject
+        assertEquals("\"codex\"", first["provider"].toString())
+        assertEquals("\"gpt-codex\"", first["model"].toString())
+        assertEquals("\"low\"", first["reasoningEffort"].toString())
+        assertEquals(CreationAgentChoice("codex", "gpt-codex", "low"), persistence.loadLastAgent())
+        fake.created = null
+        compose.runOnIdle { workflow = reopen() }
+        waitText("GPT Codex")
+        screenshot("creation-agent-remembered")
+        tap("Create")
+        compose.waitUntil { fake.created != null }
+        assertEquals(first, fake.created!!["initialAgent"])
+    }
+
     private fun choose(field: String, option: String) {
         compose.onNodeWithContentDescription(field).performScrollTo().performClick()
         waitText(option)
@@ -330,19 +366,26 @@ private class CreateChoices : WorkspaceOperations {
                 "providers.catalog" ->
                     """
 {"providers":[{"id":"a",
-"name":"Provider A",
+"shortName":"Provider A",
+"visible":true,
+"canBeDisabled":false},
+{"id":"codex",
 "visible":true,
 "canBeDisabled":false}]}
 """
                 "settings.get" -> """{"path":"providers.enabled","value":null}"""
-                "host.providerAuthStatus" -> """{"providers":[{"id":"a","authenticated":true}]}"""
+                "host.providerAuthStatus" ->
+                    """{"providers":[{"id":"a","authenticated":true},{"id":"codex"}]}"""
                 "specialist.list" ->
                     """
 {"specialists":[{"id":"architect","name":"Architect"},
 {"id":"developer","name":"Developer"},
 {"id":"b","name":"Specialist B"}]}
 """
-                "models.list" ->
+                "models.list" -> if (params["providerId"] == JsonPrimitive("codex")) {
+                    """{"models":[{"id":"gpt-codex","name":"GPT Codex","provider":"codex",
+"effortLevels":["low"]}]}"""
+                } else {
                     """
 {"models":[{"id":"model",
 "name":"Model A",
@@ -350,6 +393,7 @@ private class CreateChoices : WorkspaceOperations {
 "effortLevels":["high",
 "low"]}]}
 """
+                }
                 "workspace.create" ->
                     """
 {"workspace":{"id":"created"},

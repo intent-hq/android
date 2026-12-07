@@ -27,6 +27,7 @@ import dev.intentapp.android.git.LocalWorkspaceRepository
 import dev.intentapp.android.git.repositoryLabel
 import dev.intentapp.android.history.LocalHistoryAgent
 import dev.intentapp.android.history.LocalHistoryNavigation
+import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
 import dev.intentapp.android.workspaces.CreationMediaSource
 import dev.intentapp.android.workspaces.CreationWorkflow
@@ -100,7 +101,8 @@ fun IntentNavigation(
             { drafts?.save(it) },
             { AttachmentUploadService(RpcAttachmentClient(session), it) },
             drafts?.loadLastSpecialist(),
-            { drafts?.saveLastSpecialist(it) }
+            { drafts?.saveLastSpecialist(it) },
+            CreationAgentMemory(drafts?.loadLastAgent()) { drafts?.saveLastAgent(it) }
         )
     }
     val creationPhotos =

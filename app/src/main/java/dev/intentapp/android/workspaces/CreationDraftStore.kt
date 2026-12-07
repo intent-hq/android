@@ -15,6 +15,7 @@ class CreationDraftStore(context: Context, connectionScope: String) {
     }
     private val file = File(directory, "draft.json")
     private val specialistFile = File(directory, "last-specialist.txt")
+    private val agentFile = File(directory, "last-agent.json")
     private val json = Json { ignoreUnknownKeys = true }
     fun load(): WorkspaceDraft = runCatching {
         json.decodeFromString<WorkspaceDraft>(file.readText())
@@ -36,5 +37,16 @@ class CreationDraftStore(context: Context, connectionScope: String) {
         val temporary = File(directory, "last-specialist.tmp")
         temporary.writeText(specialistId)
         check(temporary.renameTo(specialistFile)) { "Cannot save last specialist" }
+    }
+
+    fun loadLastAgent(): CreationAgentChoice? = runCatching {
+        json.decodeFromString<CreationAgentChoice>(agentFile.readText())
+    }.getOrNull()
+
+    @Synchronized
+    fun saveLastAgent(choice: CreationAgentChoice) {
+        val temporary = File(directory, "last-agent.tmp")
+        temporary.writeText(json.encodeToString(choice))
+        check(temporary.renameTo(agentFile)) { "Cannot save last agent choice" }
     }
 }

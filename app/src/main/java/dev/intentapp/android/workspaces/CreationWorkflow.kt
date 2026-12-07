@@ -2,10 +2,13 @@ package dev.intentapp.android.workspaces
 
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intentapp.android.agents.AgentSpecialist
+import dev.intentapp.android.agents.NewAgentOptions
 import dev.intentapp.android.agents.NewAgentOptionsStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.serialization.Serializable
 
+@Suppress("LongParameterList") // Transport, draft, upload and per-connection agent memory.
 class CreationWorkflow(
     private val operations: WorkspaceOperations,
     initial: WorkspaceDraft = WorkspaceDraft(),
@@ -14,7 +17,8 @@ class CreationWorkflow(
         String
     ) -> AttachmentUploadService = { error("Media upload is unavailable") },
     initialLastSpecialist: String? = null,
-    private val persistLastSpecialist: (String) -> Unit = {}
+    private val persistLastSpecialist: (String) -> Unit = {},
+    private val lastAgent: CreationAgentMemory = CreationAgentMemory()
 ) {
     private val mutableDraft = MutableStateFlow(initial)
     val draft = mutableDraft.asStateFlow()
@@ -30,6 +34,32 @@ class CreationWorkflow(
         lastSpecialist = specialistId
         persistLastSpecialist(specialistId)
         update(draft.value.copy(specialist = specialistId))
+    }
+
+    /** Like iOS WorkspaceAgentSelection: remember each explicit provider, model and reasoning choice. */
+    fun selectAgent(provider: String, model: String = "", reasoning: String = "") {
+        lastAgent.remember(CreationAgentChoice(provider, model, reasoning))
+        update(draft.value.copy(provider = provider, model = model, reasoning = reasoning))
+    }
+
+    /** Keep an in-progress provider, else the remembered one, else the host default. */
+    fun resolveAgent(options: NewAgentOptions): WorkspaceDraft {
+        val current = draft.value
+        fun usable(id: String) = options.providers.any { it.id == id && it.selectable }
+        val remembered = lastAgent.choice?.takeIf { usable(it.provider) }
+        return when {
+            usable(current.provider) -> current
+            remembered != null -> current.copy(
+                provider = remembered.provider,
+                model = remembered.model,
+                reasoning = remembered.reasoning
+            )
+            else -> current.copy(
+                provider = options.defaultProvider?.id.orEmpty(),
+                model = "",
+                reasoning = ""
+            )
+        }
     }
 
     fun resolveSpecialist(specialists: List<AgentSpecialist>): String {
@@ -68,6 +98,27 @@ class CreationWorkflow(
         draft.value.media.forEach { java.io.File(it.path).delete() }
         update(WorkspaceDraft())
         return id
+    }
+}
+
+@Serializable
+data class CreationAgentChoice(
+    val provider: String,
+    val model: String = "",
+    val reasoning: String = ""
+)
+
+/** The last explicit provider, model and reasoning choice for one connection. */
+class CreationAgentMemory(
+    initial: CreationAgentChoice? = null,
+    private val persist: (CreationAgentChoice) -> Unit = {}
+) {
+    var choice: CreationAgentChoice? = initial
+        private set
+
+    fun remember(value: CreationAgentChoice) {
+        choice = value
+        persist(value)
     }
 }
 
