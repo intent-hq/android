@@ -24,7 +24,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -69,10 +69,8 @@ fun WorkspaceListRoute(
     updatingId: String? = null
 ) {
     val state by store.state.collectAsState()
-    DisposableEffect(store) {
-        store.start()
-        onDispose { store.stop() }
-    }
+    // The store's owner closes it; open workspaces keep using its live updates.
+    LaunchedEffect(store) { store.start() }
     WorkspaceListScreen(
         state,
         store::pull,
