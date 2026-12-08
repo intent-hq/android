@@ -14,6 +14,7 @@ import android.view.inputmethod.BaseInputConnection
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
 import android.view.inputmethod.InputMethodManager
+import androidx.compose.ui.graphics.toArgb
 import com.termux.terminal.KeyHandler
 import com.termux.view.TerminalRenderer
 
@@ -74,7 +75,7 @@ class TerminalCanvas(context: Context) : View(context) {
         isFocusable = true
         isFocusableInTouchMode = true
         contentDescription = "Workspace terminal"
-        setBackgroundColor(android.graphics.Color.BLACK)
+        setBackgroundColor(TerminalAppearance.canvas.toArgb())
     }
 
     override fun onDraw(canvas: Canvas) {

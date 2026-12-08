@@ -236,12 +236,15 @@ private class TerminalLifecycleServer(private var failCreate: Boolean) {
     }
 }
 
+private const val PROMPT = "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ "
+private const val SOURCE = "app/src/main/java/dev/intentapp/android/terminals"
+
 private val SAMPLE_OUTPUT = (
-    "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ git status --short\r\n" +
-        " \u001b[31mM\u001b[0m app/src/main/java/dev/intentapp/android/terminals/TerminalCanvas.kt\r\n" +
-        "\u001b[32mA\u001b[0m  app/src/main/java/dev/intentapp/android/terminals/TerminalAppearance.kt\r\n" +
-        "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ ls\r\n" +
-        "\u001b[1;34mapp\u001b[0m  \u001b[1;34mcore\u001b[0m  \u001b[1;34mgradle\u001b[0m  README.md  " +
-        "\u001b[1;32mgradlew\u001b[0m\r\n" +
-        "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ "
+    "${PROMPT}git status --short\r\n" +
+        " \u001b[31mM\u001b[0m $SOURCE/TerminalCanvas.kt\r\n" +
+        "\u001b[32mA\u001b[0m  $SOURCE/TerminalAppearance.kt\r\n" +
+        "${PROMPT}ls\r\n" +
+        "\u001b[1;34mapp\u001b[0m  \u001b[1;34mcore\u001b[0m  \u001b[1;34mgradle\u001b[0m  " +
+        "README.md  \u001b[1;32mgradlew\u001b[0m\r\n" +
+        PROMPT
     ).toByteArray()

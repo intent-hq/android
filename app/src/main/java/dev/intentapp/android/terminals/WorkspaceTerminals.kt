@@ -7,13 +7,17 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.Icon
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,15 +26,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentTextButton as TextButton
-import dev.intentapp.android.design.intentPageInsets
+import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.navigation.ChromeAction
 import dev.intentapp.android.navigation.CompactAppBar
 
@@ -72,40 +82,67 @@ fun WorkspaceTerminals(
         direct = false
     }
     BackHandler(onBack = back)
-    Column(Modifier.fillMaxSize()) {
-        CompactAppBar(
-            "Terminals",
-            back,
-            if (state.selected ==
-                null
-            ) {
-                emptyList()
-            } else {
-                listOf(ChromeAction("Refresh", run = store::refresh))
-            }
+    Column(
+        Modifier.fillMaxSize().then(
+            if (state.selected == null) Modifier else Modifier.clearAndSetSemantics {}
         )
-        if (state.selected == null) {
-            TerminalListScreen(
-                state,
-                store::refresh,
-                store::select,
-                TerminalListActions(store::create, store::delete, store::rename)
-            )
-        } else {
-            Column(
-                Modifier.weight(1f).intentPageInsets().imePadding(),
-                verticalArrangement = Arrangement.spacedBy(IntentScreen.itemSpacing)
+    ) {
+        CompactAppBar("Terminals", back)
+        TerminalListScreen(
+            state,
+            store::refresh,
+            store::select,
+            TerminalListActions(store::create, store::delete, store::rename)
+        )
+    }
+    if (state.selected != null) TerminalPage(store, state, back)
+}
+
+/** Like the iOS full-screen terminal cover: one dark canvas from the status bar to the keys. */
+@Composable
+private fun TerminalPage(store: TerminalStore, state: TerminalState, onBack: () -> Unit) {
+    Dialog(
+        onDismissRequest = onBack,
+        properties = DialogProperties(
+            usePlatformDefaultWidth = false,
+            decorFitsSystemWindows = false
+        )
+    ) {
+        val view = LocalView.current
+        val window = (view.parent as DialogWindowProvider).window
+        SideEffect {
+            window.setWindowAnimations(android.R.style.Animation_InputMethod)
+            WindowCompat.getInsetsController(window, view).apply {
+                isAppearanceLightStatusBars = false
+                isAppearanceLightNavigationBars = false
+            }
+        }
+        IntentTheme(darkTheme = true) {
+            Surface(
+                Modifier.fillMaxSize(),
+                color = TerminalAppearance.canvas,
+                contentColor = TerminalAppearance.foreground
             ) {
-                state.error?.let { Text(it, color = IntentScreen.error) }
-                state.actionError?.let { Text(it, color = IntentScreen.error) }
-                state.notice?.let { Text(it) }
-                if (state.loading) Text("Loading terminals…")
-                Text(
-                    state.terminals.firstOrNull { it.id == state.selected }?.let(state::title)
-                        ?: "Terminal"
-                )
-                TerminalSurface(store, state, Modifier.weight(1f))
-                if (state.ended) Text("This terminal has ended.")
+                Column(Modifier.fillMaxSize().systemBarsPadding().imePadding()) {
+                    CompactAppBar(
+                        state.terminals.firstOrNull { it.id == state.selected }?.let(state::title)
+                            ?: "Terminal",
+                        onBack,
+                        listOf(ChromeAction("Refresh", run = store::refresh))
+                    )
+                    Column(
+                        Modifier.weight(1f).padding(horizontal = TERMINAL_INSET),
+                        verticalArrangement = Arrangement.spacedBy(IntentScreen.itemSpacing)
+                    ) {
+                        val muted = TerminalAppearance.muted
+                        state.error?.let { Text(it, color = IntentScreen.error) }
+                        state.actionError?.let { Text(it, color = IntentScreen.error) }
+                        state.notice?.let { Text(it, color = muted) }
+                        if (state.loading) Text("Loading terminals…", color = muted)
+                        if (state.ended) Text("This terminal has ended.", color = muted)
+                        TerminalSurface(store, state, Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
@@ -216,6 +253,7 @@ private fun TerminalKey(label: String, enabled: Boolean, action: () -> Unit) {
     ) { Text(label) }
 }
 
+private val TERMINAL_INSET = 12.dp
 private const val DEFAULT_FONT_SIZE = 12
 private const val MIN_FONT_SIZE = 8
 private const val MAX_FONT_SIZE = 24
