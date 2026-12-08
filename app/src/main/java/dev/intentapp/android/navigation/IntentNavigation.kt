@@ -18,6 +18,7 @@ import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
+import dev.intentapp.android.aboveNavigationBar
 import dev.intentapp.android.assistant.AssistantRoute
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.cache.OfflineCache
@@ -27,6 +28,7 @@ import dev.intentapp.android.git.LocalWorkspaceRepository
 import dev.intentapp.android.git.repositoryLabel
 import dev.intentapp.android.history.LocalHistoryAgent
 import dev.intentapp.android.history.LocalHistoryNavigation
+import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
 import dev.intentapp.android.workspaces.CreationMediaSource
@@ -196,7 +198,8 @@ fun IntentNavigation(
         LocalWorkspaceTitle provides
             (workspaceState.workspaces.firstOrNull { it.id == selected }?.title.orEmpty())
     ) {
-        Column(modifier) {
+        val listShown = !assistant && !creating && selected == null
+        Column(if (listShown) modifier else modifier.aboveNavigationBar()) {
             when {
                 assistant -> AssistantRoute(session, connectionScope, {
                     assistant =
@@ -212,7 +215,7 @@ fun IntentNavigation(
                         creating = false
                     }, photos = creationPhotos, onClose = back)
                 }
-                selected == null -> WorkspaceDrawers {
+                selected == null -> WorkspaceDrawers(bottomInset = navigationBarHeight) {
                     WorkspaceListRoute(
                         store,
                         {
