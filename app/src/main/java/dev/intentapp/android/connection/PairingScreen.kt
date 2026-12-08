@@ -57,36 +57,38 @@ fun PairingScreen(
     onScan: () -> Unit,
     onManual: (ManualPairingInput) -> Unit,
     modifier: Modifier = Modifier,
+    onLink: (String) -> Unit = {},
     tunnelAvailable: Boolean = Tailcat.available,
     error: String? = null,
     onDismissError: () -> Unit = {}
 ) {
-    var manual by rememberSaveable { mutableStateOf(false) }
+    var sheet by rememberSaveable { mutableStateOf<PairingSheet?>(null) }
     Box(modifier.fillMaxSize().background(IntentScreen.canvas)) {
         PairingLanding(
             busy = busy,
             onScan = onScan,
-            onOpenManual = {
+            onOpen = {
                 onDismissError()
-                manual = true
+                sheet = it
             }
         )
         ManualConnectionOverlay(
-            visible = manual,
+            sheet = sheet,
             busy = busy,
             tunnelAvailable = tunnelAvailable,
             externalError = error,
             onManual = onManual,
+            onLink = onLink,
             onDismiss = {
                 onDismissError()
-                manual = false
+                sheet = null
             }
         )
     }
 }
 
 @Composable
-private fun PairingLanding(busy: Boolean, onScan: () -> Unit, onOpenManual: () -> Unit) {
+private fun PairingLanding(busy: Boolean, onScan: () -> Unit, onOpen: (PairingSheet) -> Unit) {
     BoxWithConstraints(Modifier.fillMaxSize()) {
         Column(
             modifier = Modifier
@@ -121,7 +123,15 @@ private fun PairingLanding(busy: Boolean, onScan: () -> Unit, onOpenManual: () -
                         subtitle = "Enter IP, port, and token",
                         prominent = false,
                         enabled = !busy,
-                        onClick = onOpenManual
+                        onClick = { onOpen(PairingSheet.Manual) }
+                    )
+                    PairingOptionButton(
+                        iconRes = R.drawable.ic_connect_link,
+                        title = "Pairing Link",
+                        subtitle = "Paste the intent://pair link",
+                        prominent = false,
+                        enabled = !busy,
+                        onClick = { onOpen(PairingSheet.Link) }
                     )
                 }
             }

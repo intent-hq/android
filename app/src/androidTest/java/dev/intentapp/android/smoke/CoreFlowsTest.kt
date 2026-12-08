@@ -15,6 +15,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -129,6 +130,49 @@ class CoreFlowsTest {
             connectionState(SessionState.READY)
             compose.waitUntil(TIMEOUT) { controller.state.value.status == "Connected" }
             compose.onNodeWithText("Reconnecting…").assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun pairingLinkConnectsToWorkspaceList() {
+        val repository = MemoryConnections()
+        val probed = AtomicBoolean()
+        ConnectionController(
+            repository,
+            { saved, callback ->
+                createConnectionSession(saved, callback, transport = { listener ->
+                    SmokeServer(listener)
+                })
+            },
+            probe = { _, _ -> "AB".repeat(32).also { probed.set(true) } }
+        ).use { controller ->
+            content { ConnectionRoot(controller, {}) }
+            compose.onNodeWithText("Pairing Link").performClick()
+            compose.onNodeWithText("Connect").assertIsNotEnabled()
+            compose.onNodeWithContentDescription(
+                "Pairing link"
+            ).performTextInput("https://example.com")
+            compose.onNodeWithText("Connect").performScrollTo().performClick()
+            compose.onNodeWithTag("manual.error").assertIsDisplayed()
+            assertEquals(null, controller.state.value.pending)
+            compose.onNodeWithContentDescription("Pairing link").performTextReplacement(
+                "intent://pair?host=desktop.test&port=443&token=link-token"
+            )
+            screenshots("pairing-link")
+            compose.onNodeWithText("Connect").performScrollTo().performClick()
+            compose.waitUntil(TIMEOUT) { controller.state.value.pending != null }
+            compose.onNodeWithText("Fetch certificate").performClick()
+            compose.waitUntil(TIMEOUT) { controller.state.value.pending?.certFingerprint != null }
+            assertTrue(probed.get())
+            assertTrue(repository.list().isEmpty())
+            compose.onNodeWithText("Trust & Connect").performClick()
+            compose.waitUntil(TIMEOUT) {
+                compose.onAllNodes(androidx.compose.ui.test.hasText("Android smoke workspace"))
+                    .fetchSemanticsNodes(atLeastOneRootRequired = false).isNotEmpty()
+            }
+            val saved = repository.list().single().payload
+            assertEquals(listOf("desktop.test"), saved.hosts)
+            assertEquals("link-token", saved.token)
         }
     }
 
