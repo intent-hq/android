@@ -8,9 +8,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -33,10 +35,14 @@ import com.airbnb.lottie.compose.rememberLottieDynamicProperties
 import com.airbnb.lottie.compose.rememberLottieDynamicProperty
 import dev.intentapp.android.R
 import dev.intentapp.android.design.IntentScreen
+import kotlinx.coroutines.delay
 
-/** iOS SplashArtView: the Intent mark twists once, then pulses on the launch gradient. */
+/**
+ * iOS SplashArtView: the Intent mark twists once, then pulses on the launch gradient.
+ * [onFirstCycle] runs once the twist and the first pulse have played.
+ */
 @Composable
-internal fun LaunchSplash(modifier: Modifier = Modifier) {
+internal fun LaunchSplash(modifier: Modifier = Modifier, onFirstCycle: () -> Unit = {}) {
     val dark = IntentScreen.canvas.luminance() < DARK_LUMINANCE
     val context = LocalContext.current
     val reduceMotion = remember(context) {
@@ -55,12 +61,23 @@ internal fun LaunchSplash(modifier: Modifier = Modifier) {
     )
     var twisted by remember { mutableStateOf(reduceMotion) }
     val twistProgress by animateLottieCompositionAsState(twist, isPlaying = !twisted)
-    val pulseProgress by animateLottieCompositionAsState(
+    val pulseState = animateLottieCompositionAsState(
         pulse,
         isPlaying = twisted && !reduceMotion,
         iterations = LottieConstants.IterateForever
     )
+    val pulseProgress by pulseState
     if (!twisted && twist != null && twistProgress == 1f) twisted = true
+    var waited by remember { mutableStateOf(false) }
+    if (reduceMotion) {
+        LaunchedEffect(Unit) {
+            delay(REDUCED_MOTION_CYCLE_MILLIS)
+            waited = true
+        }
+    }
+    val cycled = if (reduceMotion) waited else pulseState.iteration > 1
+    val firstCycle by rememberUpdatedState(onFirstCycle)
+    LaunchedEffect(cycled) { if (cycled) firstCycle() }
     val foreground = if (dark) Color.White else IntentScreen.text
     val tint = rememberLottieDynamicProperties(
         rememberLottieDynamicProperty(LottieProperty.STROKE_COLOR, foreground.toArgb(), "**"),
@@ -84,6 +101,9 @@ internal fun LaunchSplash(modifier: Modifier = Modifier) {
 }
 
 private val LOGO_SIZE = 100.dp
+
+// The twist (1.53 s) plus one pulse (2.03 s).
+private const val REDUCED_MOTION_CYCLE_MILLIS = 3_570L
 private const val DARK_LUMINANCE = 0.5f
 
 // iOS Assets.xcassets/LaunchBackground.imageset gradients.

@@ -113,10 +113,7 @@ fun ConnectionRoot(
         )
     ) {
         Column(modifier) {
-            val launching = utility == null &&
-                state.session == null &&
-                state.connections.isNotEmpty() &&
-                state.status == "Connecting"
+            val launching = utility == null && state.connecting && state.connections.isNotEmpty()
             val utilityTitle = when {
                 launching -> null
                 utility == "Settings" -> "Settings"
@@ -165,7 +162,12 @@ fun ConnectionRoot(
                     error = state.error,
                     onDismissError = controller::cancelPairing
                 )
-                launching -> LaunchSplash(Modifier.weight(1f).aboveNavigationBar())
+                launching -> ConnectingScreen(
+                    state,
+                    onRetry = controller::retry,
+                    onBack = controller::disconnect,
+                    modifier = Modifier.weight(1f).aboveNavigationBar()
+                )
                 utility == "Connections" || state.session == null -> ConnectionScreen(
                     state,
                     onSelect = {
