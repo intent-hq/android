@@ -20,7 +20,7 @@ class CreationWorkflow(
     private val persistLastSpecialist: (String) -> Unit = {},
     private val lastAgent: CreationAgentMemory = CreationAgentMemory()
 ) {
-    private val mutableDraft = MutableStateFlow(initial)
+    private val mutableDraft = MutableStateFlow(initial.retryable())
     val draft = mutableDraft.asStateFlow()
     private var lastSpecialist: String? = initialLastSpecialist
     val repositories = CreationRepositoryStore(operations)

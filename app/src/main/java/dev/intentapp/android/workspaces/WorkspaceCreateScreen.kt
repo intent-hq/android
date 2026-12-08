@@ -7,8 +7,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,7 +70,8 @@ fun WorkspaceCreateScreen(
                 photos?.consume()
                 onCreated(id)
             } catch (failure: Exception) {
-                error = failure.message ?: "Creation is unconfirmed. Retry to recover."
+                workflow.update(workflow.draft.value.retryable())
+                error = failure.message ?: "An unknown error occurred."
             } finally {
                 busy = false
                 onBusy(false)
@@ -81,8 +85,14 @@ fun WorkspaceCreateScreen(
             }
         }
     }
+    // Like an iOS video submission: a create with attachments continues until it is confirmed.
+    val continuing = draft.submitted != null && draft.media.isNotEmpty()
     BackHandler(draft.step != CreationStep.REPOSITORY || busy) {
-        if (!busy && draft.submitted == null) workflow.update(draft.back())
+        when {
+            busy -> Unit
+            continuing -> onClose()
+            draft.submitted == null -> workflow.update(draft.back())
+        }
     }
     var next by remember { mutableStateOf<CreationNext?>(null) }
     val repositoryStep = draft.step == CreationStep.REPOSITORY
@@ -113,26 +123,44 @@ fun WorkspaceCreateScreen(
                         )
                     }
                 }
-                error?.let { Text(it, color = IntentScreen.error) }
+                if (continuing && !busy) {
+                    Text(CONTINUE_SUBMISSION, style = MaterialTheme.typography.bodyMedium)
+                }
             }
             val action = when {
                 draft.step != CreationStep.AGENT -> next
-                draft.submitted == null -> CreationNext("Create", createReady && !busy, submit)
-                else -> CreationNext(if (busy) "Creating…" else "Retry", !busy, submit)
+                busy -> CreationNext("Creating…", false, submit)
+                continuing -> CreationNext(
+                    if (draft.messageId.isBlank()) "Retry" else "Check status",
+                    true,
+                    submit
+                )
+                else -> CreationNext("Create", createReady, submit)
             }
             CreationBottomBar(
-                back = if (repositoryStep) {
+                back = if (repositoryStep || continuing) {
                     CreationNext("Close", !busy, onClose)
                 } else {
                     CreationNext("Back", !busy && draft.submitted == null) {
                         workflow.update(draft.back())
                     }
                 },
-                backIsClose = repositoryStep,
+                backIsClose = repositoryStep || continuing,
                 next = action
             )
         }
     }
+    error?.let {
+        AlertDialog(
+            onDismissRequest = { error = null },
+            title = { Text("Error") },
+            text = { Text(it) },
+            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }
+        )
+    }
 }
 
 private val CREATION_SECTION_SPACING = 32.dp
+private const val CONTINUE_SUBMISSION =
+    "Your prompt and attachments are saved. " +
+        "Continue this submission before starting another workspace."

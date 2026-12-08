@@ -24,6 +24,11 @@ class CreationSubmission(
             require(draft.media.all { File(it.path).isFile }) {
                 "An attachment is missing. Remove it and select it again."
             }
+            // Like iOS creationAttempts: one request key per source, reused across retries.
+            if (draft.keySource.isNotEmpty() && draft.keySource != draft.sourceId) {
+                draft = draft.copy(requestKey = UUID.randomUUID().toString())
+            }
+            draft = draft.copy(keySource = draft.sourceId)
             draft = draft.copy(submitted = draft.params(deferPrompt = draft.media.isNotEmpty()))
             save(draft)
         }
