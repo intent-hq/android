@@ -36,7 +36,6 @@ import dev.intent.core.protocol.attachments.messageBlock
 import dev.intent.core.protocol.models.ContentBlock
 import dev.intent.core.protocol.models.ConversationMessage
 import dev.intentapp.android.attachments.MediaPreview
-import dev.intentapp.android.attachments.MediaReference
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.DisclosureLabel
 import dev.intentapp.android.design.IntentTextButton as TextButton
@@ -383,15 +382,7 @@ private fun BlockContent(block: ContentBlock) {
             toolBody(block),
             style = MaterialTheme.typography.bodySmall
         )
-        "image", "file" -> MediaPreview(
-            MediaReference(
-                block.fileName ?: if (block.type == "image") "Image" else "Attachment",
-                block.type == "image",
-                block.attachmentId,
-                data = block.data,
-                mimeType = block.mimeType
-            )
-        )
+        "image", "file" -> MediaPreview(block.mediaReference())
         "resource" -> {
             val proposal =
                 remember(block) { dev.intentapp.android.assistant.ActionProposal.parse(block) }

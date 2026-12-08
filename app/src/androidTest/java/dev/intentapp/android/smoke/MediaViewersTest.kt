@@ -2,6 +2,7 @@ package dev.intentapp.android.smoke
 
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,16 +15,24 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.intentapp.android.attachments.LocalAttachmentMedia
+import dev.intentapp.android.attachments.LocalMediaGallery
 import dev.intentapp.android.attachments.MediaPreview
 import dev.intentapp.android.attachments.MediaReference
 import dev.intentapp.android.attachments.MediaSource
 import dev.intentapp.android.attachments.MediaViewerRoute
+import dev.intentapp.android.attachments.markdownImages
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.files.WorkspaceFilePreviewRoute
 import dev.intentapp.android.files.WorkspaceFileRpc
 import dev.intentapp.android.files.WorkspaceFileSource
+import dev.intentapp.android.markdown.MarkdownContent
+import dev.intentapp.android.markdown.parseMarkdown
 import dev.intentapp.android.mermaid.MermaidFence
 import dev.intentapp.android.testing.createIntentComposeRule
 import java.io.File
@@ -81,6 +90,55 @@ class MediaViewersTest {
         compose.onNodeWithTag("file.pdf").performScrollToIndex(2)
         compose.onNodeWithText("Page 3").assertIsDisplayed()
         screenshot("media-pdf")
+    }
+
+    @Test
+    fun noteImagesSwipeBetweenPages() {
+        val colors = mapOf(
+            "one.png" to android.graphics.Color.RED,
+            "two.png" to android.graphics.Color.GREEN,
+            "three.png" to android.graphics.Color.BLUE
+        )
+        val files = colors.mapValues { (name, color) ->
+            fixture(name).also { file ->
+                val image = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
+                image.eraseColor(color)
+                file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                image.recycle()
+            }
+        }
+        val markdown = colors.keys.joinToString("\n\n") { "![$it](intent://local/file/$it)" }
+        val source = MediaSource { CompletableFuture.completedFuture(files.getValue(it.name)) }
+        compose.setContent {
+            IntentTheme {
+                val document = remember { parseMarkdown(markdown) }
+                CompositionLocalProvider(
+                    LocalAttachmentMedia provides source,
+                    LocalMediaGallery provides markdownImages(document)
+                ) {
+                    MarkdownContent(markdown)
+                }
+            }
+        }
+        compose.waitUntil(TIMEOUT) {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))
+                .fetchSemanticsNodes().size == colors.size
+        }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))[1]
+            .performClick()
+        waitText("two.png")
+        screenshot("media-gallery-middle")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
+        waitText("three.png")
+        screenshot("media-gallery-next")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
+        waitText("three.png")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
+        waitText("two.png")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
+        waitText("one.png")
+        compose.onNodeWithText("Save image").assertIsDisplayed()
+        screenshot("media-gallery-previous")
     }
 
     @Test
@@ -251,6 +309,12 @@ class MediaViewersTest {
         InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
         "attachments/test-$name"
     ).apply { parentFile!!.mkdirs() }
+
+    private fun waitText(text: String) {
+        compose.waitUntil(TIMEOUT) {
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
 
     private fun waitTag(tag: String) {
         compose.waitUntil(TIMEOUT) {

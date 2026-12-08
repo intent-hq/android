@@ -23,6 +23,8 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.Note
 import dev.intent.core.protocol.models.NoteTaskRow
+import dev.intentapp.android.attachments.LocalMediaGallery
+import dev.intentapp.android.attachments.markdownImages
 import dev.intentapp.android.design.IntentButton as Button
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentTextButton as TextButton
@@ -52,6 +54,7 @@ fun NoteReaderScreen(
     val body = state.note?.content
     val document = remember(body, state.tasks) { parseNoteMarkdown(body.orEmpty(), state.tasks) }
     val lines = remember(body) { body.orEmpty().lines() }
+    val images = remember(document) { markdownImages(document) }
     val onNote = onNoteSelected ?: LocalMarkdownNoteLink.current
     val enabled = !state.saving && !state.loading && state.error == null
     val notes = state.relatedNotes.filterNot { it.id == state.note?.id } + listOfNotNull(state.note)
@@ -115,6 +118,7 @@ fun NoteReaderScreen(
             if (body == "") item { Text("This note is empty.") }
             items(document.children()) { node ->
                 CompositionLocalProvider(
+                    LocalMediaGallery provides images,
                     LocalMarkdownNoteLink provides onNote,
                     LocalMarkdownListItemRenderer provides { item ->
                         val task = noteTaskForItem(item, lines, state.tasks)

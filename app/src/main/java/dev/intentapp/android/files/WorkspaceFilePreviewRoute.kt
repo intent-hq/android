@@ -142,7 +142,11 @@ private fun OpenPreviewButton(
 }
 
 @Composable
-internal fun ColumnScope.PreviewContent(state: PreviewState, onRetry: () -> Unit) {
+internal fun ColumnScope.PreviewContent(
+    state: PreviewState,
+    onZoomedChange: (Boolean) -> Unit = {},
+    onRetry: () -> Unit
+) {
     when (val content = state.content) {
         is FilePreviewContent.PdfFile -> WorkspacePdfPreview(content.file, Modifier.weight(1f))
         is FilePreviewContent.VideoFile -> WorkspaceVideoPreview(content.file, Modifier.weight(1f))
@@ -154,7 +158,8 @@ internal fun ColumnScope.PreviewContent(state: PreviewState, onRetry: () -> Unit
         )
         is FilePreviewContent.ImageFile -> WorkspaceImagePreview(
             content.bitmap,
-            Modifier.weight(1f)
+            Modifier.weight(1f),
+            onZoomedChange = onZoomedChange
         )
         FilePreviewContent.Unsupported -> Text(
             "Preview not available yet for this file.",
