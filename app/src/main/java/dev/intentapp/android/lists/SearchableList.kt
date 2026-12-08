@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.R
 
@@ -64,6 +65,7 @@ internal fun SearchableList(
     onCurrentOnly: (Boolean) -> Unit = {},
     launcher: dev.intentapp.android.navigation.LauncherActions? = null,
     controls: (@Composable (Boolean, () -> Unit) -> Unit)? = null,
+    bottomInset: Dp = 0.dp,
     content: @Composable (PaddingValues) -> Unit
 ) {
     var searching by rememberSaveable { mutableStateOf(false) }
@@ -98,7 +100,7 @@ internal fun SearchableList(
                         start = dev.intentapp.android.design.IntentSpacing.page,
                         end = dev.intentapp.android.design.IntentSpacing.page,
                         top = 4.dp,
-                        bottom = keyboardInset + listBottomInset(
+                        bottom = bottomInset + keyboardInset + listBottomInset(
                             searching,
                             keyboardVisible,
                             launcher != null,
@@ -116,6 +118,7 @@ internal fun SearchableList(
                 onClose = close,
                 focusRequester = searchFocus,
                 modifier = Modifier.align(Alignment.BottomCenter)
+                    .padding(bottom = bottomInset)
                     .windowInsetsPadding(keyboardInsets)
             )
         }
@@ -124,14 +127,14 @@ internal fun SearchableList(
                 onClick = { searching = true },
                 modifier = Modifier.align(Alignment.BottomEnd).padding(
                     end = 16.dp,
-                    bottom = if (launcher == null) 16.dp else 112.dp
+                    bottom = bottomInset + if (launcher == null) 16.dp else 112.dp
                 )
             ) { Icon(painterResource(R.drawable.ic_search), label) }
         }
         if (showFloatingControls && launcher != null) {
             dev.intentapp.android.navigation.WorkspaceActionLauncher(
                 launcher,
-                Modifier.align(Alignment.BottomEnd).padding(16.dp)
+                Modifier.align(Alignment.BottomEnd).padding(bottom = bottomInset).padding(16.dp)
             )
         }
     }
