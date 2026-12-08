@@ -119,9 +119,24 @@ class TerminalLifecycleTest {
         }
     }
 
+    @Test fun terminalPageInLightTheme() = terminalPage(dark = false)
+
+    @Test fun terminalPageInDarkTheme() = terminalPage(dark = true)
+
+    private fun terminalPage(dark: Boolean) {
+        withTerminal(createOnOpen = true, darkTheme = dark) { server ->
+            waitText("Keyboard")
+            compose.waitUntil(10_000) { server.buffers.get() > 0 }
+            screenshot("terminal-page", dark)
+            compose.onNodeWithText("More keys").performClick()
+            screenshot("terminal-page-keys", dark)
+        }
+    }
+
     private fun withTerminal(
         failFirst: Boolean = false,
         createOnOpen: Boolean = false,
+        darkTheme: Boolean = true,
         test: (TerminalLifecycleServer) -> Unit
     ) {
         val server = TerminalLifecycleServer(failFirst)
@@ -134,7 +149,7 @@ class TerminalLifecycleTest {
             session.connect()
             compose.waitUntil(10_000) { ready.get() }
             compose.setContent {
-                IntentTheme(darkTheme = true) {
+                IntentTheme(darkTheme = darkTheme) {
                     Surface(Modifier.fillMaxSize()) {
                         WorkspaceTerminals(session, "ws", {}, createOnOpen)
                     }
@@ -151,14 +166,14 @@ class TerminalLifecycleTest {
         compose.onNodeWithText(text).assertIsDisplayed()
     }
 
-    private fun screenshot(name: String) {
+    private fun screenshot(name: String, dark: Boolean = true) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
         val directory = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
             ?.let(::File) ?: File(instrumentation.targetContext.cacheDir, "screenshots")
         check(directory.mkdirs() || directory.isDirectory)
         val bitmap = checkNotNull(instrumentation.uiAutomation.takeScreenshot())
-        File(directory, "$name-dark.png").outputStream().use {
+        File(directory, "$name-${if (dark) "dark" else "light"}.png").outputStream().use {
             check(bitmap.compress(Bitmap.CompressFormat.PNG, 100, it))
         }
         bitmap.recycle()
@@ -169,6 +184,7 @@ private class TerminalLifecycleServer(private var failCreate: Boolean) {
     val actions = CopyOnWriteArrayList<JsonRpcMessage.Request>()
 
     @Volatile var failKill = false
+    val buffers = java.util.concurrent.atomic.AtomicInteger()
     private var exists = false
     fun transport(listener: WssTransport.Listener): SessionTransport = object : SessionTransport {
         override fun connect() = listener.onOpen()
@@ -203,8 +219,12 @@ private class TerminalLifecycleServer(private var failCreate: Boolean) {
                         """{"ok":true}"""
                     }
                 }
-                "terminal.getBuffer" ->
-                    """{"terminalId":"new","data":"","daemonBootId":"boot","startOffset":"0","endOffset":"0"}"""
+                "terminal.getBuffer" -> {
+                    buffers.incrementAndGet()
+                    val data = java.util.Base64.getEncoder().encodeToString(SAMPLE_OUTPUT)
+                    """{"terminalId":"new","data":"$data","daemonBootId":"boot",""" +
+                        """"startOffset":"0","endOffset":"${SAMPLE_OUTPUT.size}"}"""
+                }
                 "terminal.resize", "terminal.write" -> """{"ok":true}"""
                 else -> "{}"
             }
@@ -215,3 +235,13 @@ private class TerminalLifecycleServer(private var failCreate: Boolean) {
         }
     }
 }
+
+private val SAMPLE_OUTPUT = (
+    "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ git status --short\r\n" +
+        " \u001b[31mM\u001b[0m app/src/main/java/dev/intentapp/android/terminals/TerminalCanvas.kt\r\n" +
+        "\u001b[32mA\u001b[0m  app/src/main/java/dev/intentapp/android/terminals/TerminalAppearance.kt\r\n" +
+        "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ ls\r\n" +
+        "\u001b[1;34mapp\u001b[0m  \u001b[1;34mcore\u001b[0m  \u001b[1;34mgradle\u001b[0m  README.md  " +
+        "\u001b[1;32mgradlew\u001b[0m\r\n" +
+        "\u001b[32msam@intent\u001b[0m:\u001b[34m~/android\u001b[0m$ "
+    ).toByteArray()
