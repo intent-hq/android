@@ -14,7 +14,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -90,8 +89,7 @@ internal fun WorkspaceTextPreview(text: String, modifier: Modifier = Modifier, p
 internal fun WorkspaceImagePreview(
     bitmap: Bitmap,
     modifier: Modifier = Modifier,
-    description: String = "File image",
-    onZoomedChange: (Boolean) -> Unit = {}
+    description: String = "File image"
 ) {
     var scale by remember(bitmap) { mutableFloatStateOf(1f) }
     var offset by remember(bitmap) { mutableStateOf(Offset.Zero) }
@@ -99,8 +97,6 @@ internal fun WorkspaceImagePreview(
         scale = (scale * zoom).coerceIn(1f, MAX_ZOOM)
         offset = if (scale == 1f) Offset.Zero else offset + pan
     }
-    val zoomed = scale > 1f
-    LaunchedEffect(zoomed) { onZoomedChange(zoomed) }
     Column(modifier.fillMaxSize()) {
         Row {
             TextButton(onClick = {
@@ -117,10 +113,7 @@ internal fun WorkspaceImagePreview(
             }) { Text("Reset zoom") }
         }
         Box(
-            Modifier.weight(1f).fillMaxSize().clipToBounds().transformable(transform, canPan = {
-                scale >
-                    1f
-            }),
+            Modifier.weight(1f).fillMaxSize().clipToBounds().transformable(transform),
             contentAlignment = Alignment.Center
         ) {
             Image(

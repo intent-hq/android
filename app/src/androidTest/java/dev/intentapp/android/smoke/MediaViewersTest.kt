@@ -126,19 +126,25 @@ class MediaViewersTest {
         }
         compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))[1]
             .performClick()
-        waitText("two.png")
+        waitPage(2)
         screenshot("media-gallery-middle")
         compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
-        waitText("three.png")
+        waitPage(3)
         screenshot("media-gallery-next")
         compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
-        waitText("three.png")
+        waitPage(3)
         compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
-        waitText("two.png")
+        waitPage(2)
         compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
-        waitText("one.png")
-        compose.onNodeWithText("Save image").assertIsDisplayed()
-        screenshot("media-gallery-previous")
+        waitPage(1)
+        compose.onNodeWithContentDescription("Image actions").performClick()
+        compose.onNodeWithText("Save Image").assertIsDisplayed()
+        compose.onNodeWithText("40 × 30").assertIsDisplayed()
+        screenshot("media-gallery-menu")
+        compose.onNodeWithText("Copy Image").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))[0]
+            .assertIsDisplayed()
     }
 
     @Test
@@ -164,15 +170,10 @@ class MediaViewersTest {
         }
         compose.onNodeWithContentDescription("Attached image").performClick()
         waitTag("file.image")
-        compose.onNodeWithText("Save image").assertIsDisplayed()
         screenshot("media-image")
-        compose.onNodeWithText("Copy image").performClick()
-        compose.waitUntil(TIMEOUT) {
-            compose.onAllNodes(
-                androidx.compose.ui.test.hasText("Image copied.")
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Image actions").performClick()
+        compose.onNodeWithText("Copy Image").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
         compose.onNodeWithContentDescription("Attached image").assertIsDisplayed()
     }
 
@@ -310,10 +311,17 @@ class MediaViewersTest {
         "attachments/test-$name"
     ).apply { parentFile!!.mkdirs() }
 
-    private fun waitText(text: String) {
+    private fun waitPage(page: Int) {
+        val description = androidx.compose.ui.semantics.SemanticsProperties.StateDescription
         compose.waitUntil(TIMEOUT) {
-            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodes(
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                    description,
+                    "Image $page of 3, 100 percent zoom"
+                )
+            ).fetchSemanticsNodes().isNotEmpty()
         }
+        compose.waitForIdle()
     }
 
     private fun waitTag(tag: String) {

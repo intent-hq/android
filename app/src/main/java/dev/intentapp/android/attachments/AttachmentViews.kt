@@ -161,13 +161,17 @@ fun MediaPreview(
                 )
             }
         }
-        if (actions && state.file != null) {
+        if (actions && !isImage && state.file != null) {
             TextButton(onClick = { viewer = true }) { Text("Open") }
         }
     }
     val file = state.file
     if (viewer && file != null) {
-        MediaViewerRoute(file, reference, LocalMediaGallery.current, source) { viewer = false }
+        if (isImage) {
+            ImageLightbox(file, reference, LocalMediaGallery.current, source) { viewer = false }
+        } else {
+            MediaViewerRoute(file, reference) { viewer = false }
+        }
     }
 }
 

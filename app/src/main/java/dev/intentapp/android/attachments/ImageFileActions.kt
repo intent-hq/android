@@ -34,13 +34,7 @@ internal fun ImageFileActions(file: File, reference: MediaReference) {
                 scope.launch {
                     val result =
                         withContext(Dispatchers.IO) {
-                            runCatching {
-                                requireNotNull(
-                                    context.contentResolver.openOutputStream(uri)
-                                ).use { output ->
-                                    file.inputStream().use { it.copyTo(output) }
-                                }
-                            }
+                            runCatching { writeImage(context, file, uri) }
                         }
                     status = if (result.isSuccess) "Image saved." else "Cannot save image."
                 }
@@ -63,8 +57,14 @@ internal fun ImageFileActions(file: File, reference: MediaReference) {
     status?.let { Text(it) }
 }
 
+internal fun writeImage(context: Context, file: File, uri: android.net.Uri) {
+    requireNotNull(context.contentResolver.openOutputStream(uri)).use { output ->
+        file.inputStream().use { it.copyTo(output) }
+    }
+}
+
 /** Clipboard must outlive the preview's temporary directory. Keep one stable copy. */
-private fun copyImage(context: Context, file: File) {
+internal fun copyImage(context: Context, file: File) {
     val directory = File(context.cacheDir, "attachments/clipboard").apply { mkdirs() }
     val target = File(directory, "image.png")
     val bitmap = decodePhoto(file)
