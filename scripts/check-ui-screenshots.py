@@ -5,7 +5,7 @@ import sys
 
 root = Path(__file__).resolve().parent.parent
 output = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "app/build/outputs/managed_device_android_test_additional_output"
-screens = ("pairing", "pairing-link", "paired-workspaces", "workspaces", "note-tasks", "comments", "conversation")
+screens = ("pairing", "pairing-link", "connecting-slow", "paired-workspaces", "workspaces", "note-tasks", "comments", "conversation")
 for screen in screens:
     for theme in ("light", "dark"):
         name = f"{screen}-{theme}.png"

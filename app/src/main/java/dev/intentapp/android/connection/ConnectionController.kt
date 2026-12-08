@@ -26,8 +26,19 @@ data class ConnectionState(
     val error: String? = null,
     val session: RpcSession? = null,
     val cacheScope: String? = null,
-    val activePath: ConnectionPath? = null
-)
+    val activePath: ConnectionPath? = null,
+    val phase: SessionState? = null,
+    val attempt: Int = 0,
+    val connectingSince: Long = 0L,
+    val newPairing: Boolean = false
+) {
+    /** No session is admitted yet; a new pairing stays here through transport retries. */
+    val connecting: Boolean
+        get() = session == null && activeId != null && (status == "Connecting" || newPairing)
+}
+
+private fun ConnectionState.attemptAfter(status: SessionState): Int =
+    if (status == SessionState.CONNECTING) attempt + 1 else attempt
 
 /** Serializes storage, pairing, and session replacement; stale callbacks cannot admit another server. */
 @Suppress("TooManyFunctions")
@@ -104,11 +115,19 @@ class ConnectionController(
         requireNotNull(payload.certFingerprint)
         val connection = repository.add(payload)
         mutableState.value = state.value.copy(pending = null, connections = repository.list())
-        activate(connection)
+        activate(connection, newPairing = true)
     }
 
     fun select(id: String) = submit {
         activate(repository.list().first { it.id == id })
+    }
+
+    /** Replaces a stalled first connection attempt with a fresh one. */
+    fun retry() = submit {
+        val id = state.value.activeId ?: return@submit
+        if (state.value.session != null) return@submit
+        val pairing = state.value.newPairing
+        repository.list().firstOrNull { it.id == id }?.let { activate(it, pairing) }
     }
 
     fun disconnect() = submit {
@@ -125,13 +144,18 @@ class ConnectionController(
         mutableState.value = state.value.copy(connections = repository.list())
     }
 
-    private fun activate(connection: SavedConnection) {
+    private fun activate(connection: SavedConnection, newPairing: Boolean = false) {
         checkTunnelSupport(connection.payload)
         repository.select(connection.id)
         stopSession()
         val ticket = generation
-        mutableState.value =
-            state.value.copy(activeId = connection.id, status = "Connecting", error = null)
+        mutableState.value = state.value.copy(
+            activeId = connection.id,
+            status = "Connecting",
+            error = null,
+            connectingSince = System.nanoTime(),
+            newPairing = newPairing
+        )
         val callback: (SessionState) -> Unit = { status ->
             submit {
                 if (ticket == generation) sessionChanged(connection, status, ticket)
@@ -175,6 +199,8 @@ class ConnectionController(
         // RpcSession validates the same principal before restoring subscriptions.
         mutableState.value = state.value.copy(
             activePath = selectedPath.takeIf { status == SessionState.READY },
+            phase = status,
+            attempt = state.value.attemptAfter(status),
             status = when (status) {
                 SessionState.READY -> "Connected"
                 SessionState.CONNECTING, SessionState.HANDSHAKING -> "Connecting"
@@ -253,6 +279,8 @@ class ConnectionController(
             session = null,
             cacheScope = null,
             activePath = null,
+            phase = null,
+            attempt = 0,
             status = "Not connected"
         )
     }
