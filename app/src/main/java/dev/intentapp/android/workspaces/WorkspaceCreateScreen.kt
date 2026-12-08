@@ -114,14 +114,11 @@ fun WorkspaceCreateScreen(
                     }
                 }
                 error?.let { Text(it, color = IntentScreen.error) }
-                if (draft.submitted != null) {
-                    Text("Saved creation attempt. Retry recovers the same workspace.")
-                }
             }
             val action = when {
                 draft.step != CreationStep.AGENT -> next
                 draft.submitted == null -> CreationNext("Create", createReady && !busy, submit)
-                else -> CreationNext(if (busy) "Creating…" else "Recover creation", !busy, submit)
+                else -> CreationNext(if (busy) "Creating…" else "Retry", !busy, submit)
             }
             CreationBottomBar(
                 back = if (repositoryStep) {
