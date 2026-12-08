@@ -141,8 +141,7 @@ private fun ColdStartSplash(controller: ConnectionController, coldStart: Boolean
         delay(MINIMUM_SPLASH_MILLIS)
         held = false
     }
-    val connecting =
-        state.session == null && state.connections.isNotEmpty() && state.status == "Connecting"
+    val connecting = state.connecting && state.connections.isNotEmpty()
     if (visible && !held && !connecting) visible = false
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut()) {
         LaunchSplash(Modifier.fillMaxSize())

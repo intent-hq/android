@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- iOS Assets.xcassets/Waiting.imageset/Waiting.svg -->
+    <path
+        android:pathData="M12 12 6.3 7.725a.75.75 0 0 1-.3-.6V3.75A.75.75 0 0 1 6.75 3h10.5a.75.75 0 0 1 .75.75v3.341a.75.75 0 0 1-.298.596zm0 0-5.7 4.275a.75.75 0 0 0-.3.6v3.375a.75.75 0 0 0 .75.75h10.5a.75.75 0 0 0 .75-.75v-3.341a.75.75 0 0 0-.298-.598z"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.995"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
