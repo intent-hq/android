@@ -156,6 +156,7 @@ fun ConnectionRoot(
                     onScan,
                     controller::prepareManual,
                     Modifier.weight(1f),
+                    onLink = controller::prepareLink,
                     tunnelAvailable = controller.tunnelAvailable,
                     error = state.error,
                     onDismissError = controller::cancelPairing

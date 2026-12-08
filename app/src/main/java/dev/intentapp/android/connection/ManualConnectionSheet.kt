@@ -14,6 +14,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -72,13 +73,17 @@ import dev.intentapp.android.design.LocalIntentDarkTheme
 @Suppress("LongMethod", "LongParameterList")
 @Composable
 internal fun ManualConnectionOverlay(
-    visible: Boolean,
+    sheet: PairingSheet?,
     busy: Boolean,
     tunnelAvailable: Boolean,
     externalError: String?,
     onManual: (ManualPairingInput) -> Unit,
+    onLink: (String) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val visible = sheet != null
+    var shown by remember { mutableStateOf(sheet) }
+    if (sheet != null) shown = sheet
     BackHandler(enabled = visible && !busy, onBack = onDismiss)
     Box(Modifier.fillMaxSize()) {
         AnimatedVisibility(visible = visible, enter = fadeIn(), exit = fadeOut()) {
@@ -100,13 +105,21 @@ internal fun ManualConnectionOverlay(
             enter = slideInVertically { it } + fadeIn(),
             exit = slideOutVertically { it } + fadeOut()
         ) {
-            ManualConnectionSheet(
-                busy = busy,
-                tunnelAvailable = tunnelAvailable,
-                externalError = externalError,
-                onManual = onManual,
-                onDismiss = onDismiss
-            )
+            when (shown) {
+                PairingSheet.Link -> PairingLinkSheet(
+                    busy = busy,
+                    externalError = externalError,
+                    onLink = onLink,
+                    onDismiss = onDismiss
+                )
+                else -> ManualConnectionSheet(
+                    busy = busy,
+                    tunnelAvailable = tunnelAvailable,
+                    externalError = externalError,
+                    onManual = onManual,
+                    onDismiss = onDismiss
+                )
+            }
         }
     }
 }
@@ -148,13 +161,90 @@ private fun ManualConnectionSheet(
         }
     }
 
+    ConnectionSheetFrame(
+        title = "Manual Connection",
+        subtitle = "Enter IP, port, and token",
+        busy = busy,
+        onDismiss = onDismiss
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
+            ManualTextField(
+                label = "Host / Tailcat Address",
+                value = host,
+                onValueChange = {
+                    host = it
+                    clearErrors()
+                },
+                placeholder = "192.168.1.42",
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Uri,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                )
+            )
+            ManualTextField(
+                label = "Port",
+                value = port,
+                onValueChange = {
+                    port = it
+                    clearErrors()
+                },
+                placeholder = "5181",
+                enabled = !busy,
+                keyboardOptions = KeyboardOptions(
+                    keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Next
+                ),
+                keyboardActions = KeyboardActions(
+                    onNext = { focusManager.moveFocus(FocusDirection.Down) }
+                )
+            )
+            ManualTokenField(
+                value = token,
+                onValueChange = {
+                    token = it
+                    clearErrors()
+                },
+                visible = tokenVisible,
+                onToggleVisibility = { tokenVisible = !tokenVisible },
+                enabled = !busy,
+                onDone = { if (canConnect && !busy) submit() }
+            )
+        }
+        shownError?.let { error ->
+            Text(
+                text = error,
+                color = IntentScreen.error,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.testTag("manual.error")
+            )
+        }
+        ManualSubmitButton(
+            busy = busy,
+            enabled = canConnect && !busy,
+            onClick = ::submit
+        )
+    }
+}
+
+@Composable
+internal fun ConnectionSheetFrame(
+    title: String,
+    subtitle: String,
+    busy: Boolean,
+    onDismiss: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp).imePadding(),
+        modifier = Modifier.fillMaxWidth().widthIn(max = 520.dp),
         shape = RoundedCornerShape(topStart = 44.dp, topEnd = 44.dp),
         color = IntentScreen.canvas,
         contentColor = IntentScreen.text
     ) {
-        Column(Modifier.fillMaxWidth()) {
+        Column(Modifier.fillMaxWidth().imePadding()) {
             IconButton(
                 onClick = onDismiss,
                 enabled = !busy,
@@ -178,90 +268,29 @@ private fun ManualConnectionSheet(
                     .padding(start = 24.dp, end = 24.dp, top = 24.dp, bottom = 32.dp),
                 verticalArrangement = Arrangement.spacedBy(40.dp)
             ) {
-                ManualConnectionHeader()
-                Column(verticalArrangement = Arrangement.spacedBy(28.dp)) {
-                    Column(verticalArrangement = Arrangement.spacedBy(20.dp)) {
-                        ManualTextField(
-                            label = "Host / Tailcat Address",
-                            value = host,
-                            onValueChange = {
-                                host = it
-                                clearErrors()
-                            },
-                            placeholder = "192.168.1.42",
-                            enabled = !busy,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Uri,
-                                imeAction = ImeAction.Next
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                            )
-                        )
-                        ManualTextField(
-                            label = "Port",
-                            value = port,
-                            onValueChange = {
-                                port = it
-                                clearErrors()
-                            },
-                            placeholder = "5181",
-                            enabled = !busy,
-                            keyboardOptions = KeyboardOptions(
-                                keyboardType = KeyboardType.Number,
-                                imeAction = ImeAction.Next
-                            ),
-                            keyboardActions = KeyboardActions(
-                                onNext = { focusManager.moveFocus(FocusDirection.Down) }
-                            )
-                        )
-                        ManualTokenField(
-                            value = token,
-                            onValueChange = {
-                                token = it
-                                clearErrors()
-                            },
-                            visible = tokenVisible,
-                            onToggleVisibility = { tokenVisible = !tokenVisible },
-                            enabled = !busy,
-                            onDone = { if (canConnect && !busy) submit() }
-                        )
-                    }
-                    shownError?.let { error ->
-                        Text(
-                            text = error,
-                            color = IntentScreen.error,
-                            style = MaterialTheme.typography.bodySmall,
-                            modifier = Modifier.testTag("manual.error")
-                        )
-                    }
-                    ManualSubmitButton(
-                        busy = busy,
-                        enabled = canConnect && !busy,
-                        onClick = ::submit
-                    )
-                }
+                ConnectionSheetHeader(title, subtitle)
+                Column(verticalArrangement = Arrangement.spacedBy(28.dp), content = content)
             }
         }
     }
 }
 
 @Composable
-private fun ManualConnectionHeader() {
+private fun ConnectionSheetHeader(title: String, subtitle: String) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
         Text(
-            text = "Manual Connection",
+            text = title,
             style = PairingHeadingStyle,
             color = IntentScreen.text,
             textAlign = TextAlign.Center,
             modifier = Modifier.semantics { heading() }
         )
         Text(
-            text = "Enter IP, port, and token",
+            text = subtitle,
             style = PairingBodyStyle,
             color = IntentScreen.secondaryText,
             textAlign = TextAlign.Center
@@ -270,7 +299,7 @@ private fun ManualConnectionHeader() {
 }
 
 @Composable
-private fun ManualFieldShell(
+internal fun ManualFieldShell(
     label: String,
     verticalPadding: Dp = 16.dp,
     content: @Composable () -> Unit
@@ -441,7 +470,7 @@ private fun TokenFieldActions(
 }
 
 @Composable
-private fun ManualSubmitButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
+internal fun ManualSubmitButton(busy: Boolean, enabled: Boolean, onClick: () -> Unit) {
     val dark = LocalIntentDarkTheme.current
     val active = busy || enabled
     val containerColor = if (active) {
@@ -487,7 +516,7 @@ private fun ManualSubmitButton(busy: Boolean, enabled: Boolean, onClick: () -> U
     }
 }
 
-private val ManualEyebrowStyle = TextStyle(
+internal val ManualEyebrowStyle = TextStyle(
     fontFamily = Inter,
     fontWeight = FontWeight(450),
     fontSize = 12.sp,
