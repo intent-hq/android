@@ -23,6 +23,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
+import dev.intentapp.android.aboveNavigationBar
 import dev.intentapp.android.attachments.AttachmentMedia
 import dev.intentapp.android.attachments.LocalAttachmentMedia
 import dev.intentapp.android.cache.RoomOfflineCache
@@ -39,6 +40,7 @@ import dev.intentapp.android.navigation.CompactAppBar
 import dev.intentapp.android.navigation.IntentNavigation
 import dev.intentapp.android.navigation.LocalConnectionReady
 import dev.intentapp.android.navigation.WorkspaceContent
+import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.notifications.LocalNotifications
 import dev.intentapp.android.settings.AppPreferences
 import java.io.File
@@ -111,10 +113,7 @@ fun ConnectionRoot(
         )
     ) {
         Column(modifier) {
-            val launching = utility == null &&
-                state.session == null &&
-                state.connections.isNotEmpty() &&
-                state.status == "Connecting"
+            val launching = utility == null && state.connecting && state.connections.isNotEmpty()
             val utilityTitle = when {
                 launching -> null
                 utility == "Settings" -> "Settings"
@@ -141,7 +140,7 @@ fun ConnectionRoot(
             when {
                 utility == "Settings" -> ConnectionSettings(
                     controller.diagnostics,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).aboveNavigationBar(),
                     preferences,
                     state,
                     onDisconnect = controller::disconnect,
@@ -150,18 +149,25 @@ fun ConnectionRoot(
                 ) {
                     utilities = utilities.openUtility("Connections")
                 }
-                utility == "Acknowledgements" -> AcknowledgementsPage(Modifier.weight(1f))
+                utility == "Acknowledgements" -> AcknowledgementsPage(
+                    Modifier.weight(1f).aboveNavigationBar()
+                )
                 utility == "Pair connection" || state.connections.isEmpty() -> PairingScreen(
                     state.busy,
                     onScan,
                     controller::prepareManual,
-                    Modifier.weight(1f),
+                    Modifier.weight(1f).aboveNavigationBar(),
                     onLink = controller::prepareLink,
                     tunnelAvailable = controller.tunnelAvailable,
                     error = state.error,
                     onDismissError = controller::cancelPairing
                 )
-                launching -> LaunchSplash(Modifier.weight(1f))
+                launching -> ConnectingScreen(
+                    state,
+                    onRetry = controller::retry,
+                    onBack = controller::disconnect,
+                    modifier = Modifier.weight(1f).aboveNavigationBar()
+                )
                 utility == "Connections" || state.session == null -> ConnectionScreen(
                     state,
                     onSelect = {
@@ -170,7 +176,7 @@ fun ConnectionRoot(
                     },
                     onForget = controller::forget,
                     onAdd = { utilities = utilities.openUtility("Pair connection") },
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f).aboveNavigationBar()
                 )
                 else -> key(state.session, state.cacheScope) {
                     contentState.SaveableStateProvider(state.cacheScope ?: "connected") {
@@ -182,7 +188,7 @@ fun ConnectionRoot(
                                 onHome = { utilities = utilities.openUtility("Connections") },
                                 modifier = Modifier.align(
                                     Alignment.BottomCenter
-                                ).padding(bottom = 104.dp)
+                                ).padding(bottom = 104.dp + navigationBarHeight)
                             )
                         }
                     }

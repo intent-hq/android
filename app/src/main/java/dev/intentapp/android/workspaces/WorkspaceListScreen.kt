@@ -167,7 +167,8 @@ fun WorkspaceListScreen(
                     )
                     WorkspaceSearchButton(searching, state.workspaces.isNotEmpty(), toggleSearch)
                 }
-            }
+            },
+            bottomInset = dev.intentapp.android.navigationBarHeight
         ) { contentPadding ->
             RefreshableList(state.isLoading, onRefresh) {
                 LazyColumn(
