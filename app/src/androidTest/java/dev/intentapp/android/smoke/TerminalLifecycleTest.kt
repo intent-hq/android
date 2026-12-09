@@ -40,13 +40,13 @@ class TerminalLifecycleTest {
             waitText("No terminal sessions")
             screenshot("terminal-empty")
             compose.onNodeWithText("New terminal").performClick()
-            waitText("Keyboard")
+            waitText("esc")
             screenshot("terminal-created")
-            compose.onNodeWithText("More keys").performClick()
-            compose.onNodeWithTag("terminal-extra-keys").assertIsDisplayed()
+            compose.onNodeWithContentDescription("Arrow keys").performClick()
+            compose.onNodeWithTag("terminal-arrow-keys").assertIsDisplayed()
             screenshot("terminal-expanded-keys")
-            compose.onNodeWithText("Less keys").performClick()
-            compose.onNodeWithTag("terminal-extra-keys").assertDoesNotExist()
+            compose.onNodeWithContentDescription("Arrow keys").performClick()
+            compose.onNodeWithTag("terminal-arrow-keys").assertDoesNotExist()
             val create = server.actions.single()
             assertEquals("terminal.create", create.method)
             assertEquals(
@@ -61,7 +61,7 @@ class TerminalLifecycleTest {
             compose.onNodeWithText("Build logs", substring = true).assertIsDisplayed()
             compose.onNodeWithTag("terminal-open-new").performClick()
             compose.onNodeWithText("Build logs").assertIsDisplayed()
-            waitText("Keyboard")
+            waitText("esc")
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithTag("terminal-delete-new").performClick()
             compose.onNodeWithText("Delete terminal?").assertIsDisplayed()
@@ -90,7 +90,7 @@ class TerminalLifecycleTest {
             waitText("Cannot create the terminal. Refresh before trying again.")
             screenshot("terminal-create-error")
             compose.onNodeWithText("New terminal").performClick()
-            waitText("Keyboard")
+            waitText("esc")
             compose.onNodeWithContentDescription("Back").performClick()
             server.failKill = true
             compose.onNodeWithTag("terminal-delete-new").performClick()
@@ -107,11 +107,11 @@ class TerminalLifecycleTest {
 
     @Test fun resourceRequestCreatesAndOpensOnce() {
         withTerminal(createOnOpen = true) { server ->
-            waitText("Keyboard")
+            waitText("esc")
             assertEquals(1, server.actions.size)
             compose.onNodeWithContentDescription("More actions").performClick()
             compose.onNodeWithText("Refresh").performClick()
-            waitText("Keyboard")
+            waitText("esc")
             compose.onNodeWithContentDescription("Back").performClick()
             compose.onNodeWithTag("terminal-open-new").assertIsDisplayed()
             compose.waitForIdle()
@@ -125,10 +125,11 @@ class TerminalLifecycleTest {
 
     private fun terminalPage(dark: Boolean) {
         withTerminal(createOnOpen = true, darkTheme = dark) { server ->
-            waitText("Keyboard")
+            waitText("esc")
             compose.waitUntil(10_000) { server.buffers.get() > 0 }
             screenshot("terminal-page", dark)
-            compose.onNodeWithText("More keys").performClick()
+            compose.onNodeWithContentDescription("Control").performClick()
+            compose.onNodeWithContentDescription("Arrow keys").performClick()
             screenshot("terminal-page-keys", dark)
         }
     }
