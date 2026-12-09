@@ -315,12 +315,19 @@ class WorkspaceCreateTest {
             )
         )
         var created = ""
-        compose.setContent { IntentTheme { WorkspaceCreateScreen(workflow, {}, { created = it }) } }
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            IntentTheme(dark) { WorkspaceCreateScreen(workflow, {}, { created = it }) }
+        }
         waitText("Provider A")
         tap("Create")
         waitText("Connection lost before the host replied.")
         settleWindow()
         screenshot("creation-failed-alert")
+        compose.runOnIdle { dark = true }
+        settleWindow()
+        screenshot("creation-failed-alert-dark")
+        compose.runOnIdle { dark = false }
         compose.onNodeWithText("OK").performClick()
         compose.waitUntil { compose.onAllNodesWithText("OK").fetchSemanticsNodes().isEmpty() }
         settleWindow()

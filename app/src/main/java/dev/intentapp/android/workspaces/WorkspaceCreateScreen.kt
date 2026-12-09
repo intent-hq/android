@@ -10,7 +10,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.IntentScreen
+import dev.intentapp.android.design.IntentTextButton
 import dev.intentapp.android.design.intentPageInsets
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -151,7 +151,7 @@ fun WorkspaceCreateScreen(
             onDismissRequest = { error = null },
             title = { Text("Error") },
             text = { Text(it) },
-            confirmButton = { TextButton(onClick = { error = null }) { Text("OK") } }
+            confirmButton = { IntentTextButton(onClick = { error = null }) { Text("OK") } }
         )
     }
 }
