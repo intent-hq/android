@@ -1,7 +1,9 @@
 package dev.intentapp.android.terminals
 
+import com.termux.terminal.TerminalColors
 import com.termux.terminal.TerminalEmulator
 import com.termux.terminal.TerminalOutput
+import java.util.Properties
 
 /** All access, including Canvas rendering, uses this lock: RPC callbacks can run off the UI thread. */
 class TerminalEngine(private val reply: (String) -> Unit = {}) {
@@ -56,6 +58,19 @@ class TerminalEngine(private val reply: (String) -> Unit = {}) {
 
     @Synchronized
     fun text(): String = emulator.screen.transcriptText
+
+    companion object {
+        init {
+            // Default colors for every emulator and every reset (RIS, OSC 104/110/111).
+            TerminalColors.COLOR_SCHEME.updateWith(
+                Properties().apply {
+                    setProperty("foreground", TerminalAppearance.FOREGROUND_HEX)
+                    setProperty("background", TerminalAppearance.CANVAS_HEX)
+                    setProperty("cursor", TerminalAppearance.ACCENT_HEX)
+                }
+            )
+        }
+    }
 }
 
 private const val SCROLLBACK_ROWS = 2000

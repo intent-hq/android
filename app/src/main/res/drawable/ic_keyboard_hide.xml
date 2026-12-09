@@ -1,0 +1,22 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Drawn after the iOS SF Symbol keyboard.chevron.compact.down used by TerminalKeyBar -->
+    <path
+        android:pathData="M4.5 2.75h15a2.25 2.25 0 0 1 2.25 2.25v7a2.25 2.25 0 0 1 -2.25 2.25h-15a2.25 2.25 0 0 1 -2.25 -2.25v-7a2.25 2.25 0 0 1 2.25 -2.25z"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.6" />
+    <path
+        android:pathData="M5.5 5.5h1.6v1.6h-1.6zM8.6 5.5h1.6v1.6h-1.6zM11.7 5.5h1.6v1.6h-1.6zM14.8 5.5h1.6v1.6h-1.6zM17.9 5.5h1.6v1.6h-1.6zM8 9.6h8v1.6h-8z"
+        android:fillColor="#080808" />
+    <path
+        android:pathData="M8.5 18l3.5 2.5 3.5 -2.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.6"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>
