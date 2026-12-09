@@ -18,6 +18,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.pullToRefresh
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.intentapp.android.attachments.LocalMediaGallery
 import kotlinx.coroutines.launch
 
 /** Reverse layout anchors the latest row at the bottom, including rows taller than the viewport. */
@@ -109,24 +111,27 @@ internal fun ConversationTranscript(
             onRefresh = onRefresh
         )
     ) {
-        LazyColumn(
-            state = list,
-            reverseLayout = true,
-            modifier = Modifier.fillMaxSize().testTag("transcript"),
-            verticalArrangement = Arrangement.spacedBy(TRANSCRIPT_ROW_SPACING, Alignment.Bottom)
-        ) {
-            if (state.isStreaming) {
-                item(key = "live-thinking-footer") { ConversationThinkingFooter() }
-            }
-            items(rows.asReversed(), key = { it.id }) { row ->
-                TranscriptMessage(
-                    row,
-                    state.hydrating,
-                    onHydrate,
-                    onSuggestedPrompt,
-                    suggestionsEnabled,
-                    state.showsSuggestions(row)
-                )
+        val images = remember(state.messages) { transcriptImages(state.messages) }
+        CompositionLocalProvider(LocalMediaGallery provides images) {
+            LazyColumn(
+                state = list,
+                reverseLayout = true,
+                modifier = Modifier.fillMaxSize().testTag("transcript"),
+                verticalArrangement = Arrangement.spacedBy(TRANSCRIPT_ROW_SPACING, Alignment.Bottom)
+            ) {
+                if (state.isStreaming) {
+                    item(key = "live-thinking-footer") { ConversationThinkingFooter() }
+                }
+                items(rows.asReversed(), key = { it.id }) { row ->
+                    TranscriptMessage(
+                        row,
+                        state.hydrating,
+                        onHydrate,
+                        onSuggestedPrompt,
+                        suggestionsEnabled,
+                        state.showsSuggestions(row)
+                    )
+                }
             }
         }
         if (canRefresh) {

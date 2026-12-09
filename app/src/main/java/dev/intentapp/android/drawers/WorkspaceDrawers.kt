@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absoluteOffset
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemGestures
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -43,6 +44,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.design.IntentScreen
@@ -68,7 +70,11 @@ class DrawerButtons(val connections: () -> Unit, val history: () -> Unit)
 /** Workspace edges and the page header reveal panels; row gestures retain the rest of the page. */
 @Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
-fun WorkspaceDrawers(historyOnly: Boolean = false, content: @Composable () -> Unit) {
+fun WorkspaceDrawers(
+    historyOnly: Boolean = false,
+    bottomInset: Dp = 0.dp,
+    content: @Composable () -> Unit
+) {
     val panels = LocalDrawerPanels.current
     if (panels == null) {
         content()
@@ -224,7 +230,8 @@ fun WorkspaceDrawers(historyOnly: Boolean = false, content: @Composable () -> Un
                             AbsoluteAlignment.CenterRight
                         }
                     )
-                        .width(reveal).semantics { paneTitle = visible }
+                        .width(reveal).padding(bottom = bottomInset)
+                        .semantics { paneTitle = visible }
                         .testTag("drawer.$visible")
                 ) {
                     CompositionLocalProvider(LocalContentColor provides IntentScreen.text) {

@@ -2,6 +2,7 @@ package dev.intentapp.android.smoke
 
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfDocument
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -14,16 +15,24 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
+import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.intentapp.android.attachments.LocalAttachmentMedia
+import dev.intentapp.android.attachments.LocalMediaGallery
 import dev.intentapp.android.attachments.MediaPreview
 import dev.intentapp.android.attachments.MediaReference
 import dev.intentapp.android.attachments.MediaSource
 import dev.intentapp.android.attachments.MediaViewerRoute
+import dev.intentapp.android.attachments.markdownImages
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.files.WorkspaceFilePreviewRoute
 import dev.intentapp.android.files.WorkspaceFileRpc
 import dev.intentapp.android.files.WorkspaceFileSource
+import dev.intentapp.android.markdown.MarkdownContent
+import dev.intentapp.android.markdown.parseMarkdown
 import dev.intentapp.android.mermaid.MermaidFence
 import dev.intentapp.android.testing.createIntentComposeRule
 import java.io.File
@@ -84,6 +93,61 @@ class MediaViewersTest {
     }
 
     @Test
+    fun noteImagesSwipeBetweenPages() {
+        val colors = mapOf(
+            "one.png" to android.graphics.Color.RED,
+            "two.png" to android.graphics.Color.GREEN,
+            "three.png" to android.graphics.Color.BLUE
+        )
+        val files = colors.mapValues { (name, color) ->
+            fixture(name).also { file ->
+                val image = Bitmap.createBitmap(40, 30, Bitmap.Config.ARGB_8888)
+                image.eraseColor(color)
+                file.outputStream().use { image.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                image.recycle()
+            }
+        }
+        val markdown = colors.keys.joinToString("\n\n") { "![$it](intent://local/file/$it)" }
+        val source = MediaSource { CompletableFuture.completedFuture(files.getValue(it.name)) }
+        compose.setContent {
+            IntentTheme {
+                val document = remember { parseMarkdown(markdown) }
+                CompositionLocalProvider(
+                    LocalAttachmentMedia provides source,
+                    LocalMediaGallery provides markdownImages(document)
+                ) {
+                    MarkdownContent(markdown)
+                }
+            }
+        }
+        compose.waitUntil(TIMEOUT) {
+            compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))
+                .fetchSemanticsNodes().size == colors.size
+        }
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))[1]
+            .performClick()
+        waitPage(2)
+        screenshot("media-gallery-middle")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
+        waitPage(3)
+        screenshot("media-gallery-next")
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeLeft() }
+        waitPage(3)
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
+        waitPage(2)
+        compose.onNodeWithTag("media.pager").performTouchInput { swipeRight() }
+        waitPage(1)
+        compose.onNodeWithContentDescription("Image actions").performClick()
+        compose.onNodeWithText("Save Image").assertIsDisplayed()
+        compose.onNodeWithText("40 × 30").assertIsDisplayed()
+        screenshot("media-gallery-menu")
+        compose.onNodeWithText("Copy Image").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
+        compose.onAllNodes(androidx.compose.ui.test.hasContentDescription("Attached image"))[0]
+            .assertIsDisplayed()
+    }
+
+    @Test
     fun chatImageOpensViewerWithSaveCopyAndBack() {
         val file = fixture("picture.png")
         val image = Bitmap.createBitmap(20, 20, Bitmap.Config.ARGB_8888)
@@ -106,15 +170,10 @@ class MediaViewersTest {
         }
         compose.onNodeWithContentDescription("Attached image").performClick()
         waitTag("file.image")
-        compose.onNodeWithText("Save image").assertIsDisplayed()
         screenshot("media-image")
-        compose.onNodeWithText("Copy image").performClick()
-        compose.waitUntil(TIMEOUT) {
-            compose.onAllNodes(
-                androidx.compose.ui.test.hasText("Image copied.")
-            ).fetchSemanticsNodes().isNotEmpty()
-        }
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Image actions").performClick()
+        compose.onNodeWithText("Copy Image").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
         compose.onNodeWithContentDescription("Attached image").assertIsDisplayed()
     }
 
@@ -251,6 +310,19 @@ class MediaViewersTest {
         InstrumentationRegistry.getInstrumentation().targetContext.cacheDir,
         "attachments/test-$name"
     ).apply { parentFile!!.mkdirs() }
+
+    private fun waitPage(page: Int) {
+        val description = androidx.compose.ui.semantics.SemanticsProperties.StateDescription
+        compose.waitUntil(TIMEOUT) {
+            compose.onAllNodes(
+                androidx.compose.ui.test.SemanticsMatcher.expectValue(
+                    description,
+                    "Image $page of 3, 100 percent zoom"
+                )
+            ).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.waitForIdle()
+    }
 
     private fun waitTag(tag: String) {
         compose.waitUntil(TIMEOUT) {

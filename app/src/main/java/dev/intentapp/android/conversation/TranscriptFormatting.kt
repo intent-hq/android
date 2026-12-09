@@ -2,6 +2,10 @@ package dev.intentapp.android.conversation
 
 import dev.intent.core.protocol.models.ContentBlock
 import dev.intent.core.protocol.models.ConversationMessage
+import dev.intentapp.android.attachments.MediaReference
+import dev.intentapp.android.attachments.isGalleryImage
+import dev.intentapp.android.attachments.markdownImages
+import dev.intentapp.android.markdown.parseMarkdown
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonPrimitive
 
@@ -54,6 +58,28 @@ internal fun ConversationMessage.isToolActivity(): Boolean =
 
 private fun activityLabel(message: ConversationMessage): String? =
     if (message.isToolActivity()) "Tool activity" else ConversationNoise.label(message)
+
+internal fun ContentBlock.mediaReference(): MediaReference = MediaReference(
+    fileName ?: if (type == "image") "Image" else "Attachment",
+    type == "image",
+    attachmentId,
+    data = data,
+    mimeType = mimeType
+)
+
+/** Images the transcript shows, oldest first, for paging in the media viewer. */
+internal fun transcriptImages(messages: List<ConversationMessage>): List<MediaReference> =
+    messages.filterNot { it.isToolActivity() }.flatMap { message ->
+        message.contentBlocks.flatMap { block ->
+            when (block.type) {
+                "image", "file" -> listOf(block.mediaReference()).filter { it.isGalleryImage() }
+                "text" -> transcriptTextParts(block.text.orEmpty())
+                    .filterNot { it.toolMarkup }
+                    .flatMap { markdownImages(parseMarkdown(it.text)) }
+                else -> emptyList()
+            }
+        }
+    }.distinct()
 
 internal data class TranscriptTextPart(val text: String, val toolMarkup: Boolean = false)
 

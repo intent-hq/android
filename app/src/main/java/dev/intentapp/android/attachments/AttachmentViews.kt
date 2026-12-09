@@ -101,7 +101,7 @@ private fun photoStatus(photo: PendingPhoto): String = photo.error ?: if (photo.
     }
 }
 
-@Suppress("CyclomaticComplexMethod") // Independent load, decode, retry, and external-open states.
+@Suppress("CyclomaticComplexMethod", "LongMethod") // Independent load, decode, retry, open states.
 @Composable
 fun MediaPreview(
     reference: MediaReference,
@@ -161,11 +161,18 @@ fun MediaPreview(
                 )
             }
         }
-        if (actions && state.file != null) {
+        if (actions && !isImage && state.file != null) {
             TextButton(onClick = { viewer = true }) { Text("Open") }
         }
     }
-    if (viewer) state.file?.let { MediaViewerRoute(it, reference) { viewer = false } }
+    val file = state.file
+    if (viewer && file != null) {
+        if (isImage) {
+            ImageLightbox(file, reference, LocalMediaGallery.current, source) { viewer = false }
+        } else {
+            MediaViewerRoute(file, reference) { viewer = false }
+        }
+    }
 }
 
 @Composable
