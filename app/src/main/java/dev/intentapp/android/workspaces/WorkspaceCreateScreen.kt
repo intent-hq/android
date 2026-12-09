@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -123,9 +122,6 @@ fun WorkspaceCreateScreen(
                         )
                     }
                 }
-                if (continuing && !busy) {
-                    Text(CONTINUE_SUBMISSION, style = MaterialTheme.typography.bodyMedium)
-                }
             }
             val action = when {
                 draft.step != CreationStep.AGENT -> next
@@ -161,6 +157,3 @@ fun WorkspaceCreateScreen(
 }
 
 private val CREATION_SECTION_SPACING = 32.dp
-private const val CONTINUE_SUBMISSION =
-    "Your prompt and attachments are saved. " +
-        "Continue this submission before starting another workspace."

@@ -356,8 +356,7 @@ class WorkspaceCreateTest {
         compose.setContent {
             IntentTheme { WorkspaceCreateScreen(workflow, {}, {}, onClose = { closed = true }) }
         }
-        waitText("Continue this submission", substring = true)
-        compose.onNodeWithText("Continue this submission", substring = true).performScrollTo()
+        waitText("Retry")
         compose.onNodeWithText("Retry").assertIsEnabled()
         screenshot("creation-attachments-locked")
         compose.onNodeWithContentDescription("Close").performClick()
@@ -381,9 +380,9 @@ class WorkspaceCreateTest {
         if (text != "Create" && text != "Next") node.performScrollTo()
         node.performClick()
     }
-    private fun waitText(text: String, substring: Boolean = false) {
+    private fun waitText(text: String) {
         compose.waitUntil(10_000) {
-            compose.onAllNodesWithText(text, substring).fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         }
     }
     private fun screenshot(name: String) {

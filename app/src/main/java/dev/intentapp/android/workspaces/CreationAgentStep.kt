@@ -219,13 +219,6 @@ internal fun CreationAgent(
                     draft.reasoning,
                     enabled && !modelsLoading
                 ) { workflow.selectAgent(draft.provider, draft.model, it) }
-                if (efforts.isEmpty()) {
-                    Text(
-                        "Choose a model with reasoning options to override Auto.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = IntentScreen.secondaryText
-                    )
-                }
             }
             if (loading || modelsLoading) {
                 Text(
