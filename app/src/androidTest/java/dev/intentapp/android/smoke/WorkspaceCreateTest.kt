@@ -22,6 +22,7 @@ import dev.intentapp.android.testing.createIntentComposeRule
 import dev.intentapp.android.workspaces.CreationAgentChoice
 import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
+import dev.intentapp.android.workspaces.CreationMedia
 import dev.intentapp.android.workspaces.CreationRepository
 import dev.intentapp.android.workspaces.CreationStep
 import dev.intentapp.android.workspaces.CreationWorkflow
@@ -302,6 +303,79 @@ class WorkspaceCreateTest {
         assertEquals(first, fake.created!!["initialAgent"])
     }
 
+    @Test fun failedCreateStaysEditableAndRetriesWithSameKeyLikeIos() {
+        val fake = CreateChoices().apply { failCreate = true }
+        val workflow = CreationWorkflow(
+            fake,
+            WorkspaceDraft(
+                step = CreationStep.AGENT,
+                repository = CreationRepository("intent-hq", "android", "main"),
+                baseRef = "main",
+                prompt = "Fix the creation flow"
+            )
+        )
+        var created = ""
+        var dark by mutableStateOf(false)
+        compose.setContent {
+            IntentTheme(dark) { WorkspaceCreateScreen(workflow, {}, { created = it }) }
+        }
+        waitText("Provider A")
+        tap("Create")
+        waitText("Connection lost before the host replied.")
+        settleWindow()
+        screenshot("creation-failed-alert")
+        compose.runOnIdle { dark = true }
+        settleWindow()
+        screenshot("creation-failed-alert-dark")
+        compose.runOnIdle { dark = false }
+        compose.onNodeWithText("OK").performClick()
+        compose.waitUntil { compose.onAllNodesWithText("OK").fetchSemanticsNodes().isEmpty() }
+        settleWindow()
+        compose.onNodeWithText("Create").assertIsEnabled()
+        compose.onNodeWithContentDescription("Back").assertIsEnabled()
+        assertEquals(0, compose.onAllNodesWithText("Retry").fetchSemanticsNodes().size)
+        screenshot("creation-failed-editable")
+        fake.failCreate = false
+        tap("Create")
+        compose.waitUntil(10_000) { created == "created" }
+        assertEquals(2, fake.createKeys.size)
+        assertEquals(fake.createKeys[0], fake.createKeys[1])
+    }
+
+    @Test fun attachmentSubmissionStaysLockedLikeIosVideoSubmission() {
+        var closed = false
+        val workflow = CreationWorkflow(
+            CreateChoices(),
+            WorkspaceDraft(
+                step = CreationStep.AGENT,
+                repository = CreationRepository("intent-hq", "android", "main"),
+                baseRef = "main",
+                prompt = "Read this",
+                provider = "a",
+                submitted = JsonObject(emptyMap()),
+                workspaceId = "created",
+                agentId = "agent",
+                media = listOf(
+                    CreationMedia("key", "/unused", "clip.mp4", "video/mp4", false)
+                )
+            )
+        )
+        compose.setContent {
+            IntentTheme { WorkspaceCreateScreen(workflow, {}, {}, onClose = { closed = true }) }
+        }
+        waitText("Retry")
+        compose.onNodeWithText("Retry").assertIsEnabled()
+        screenshot("creation-attachments-locked")
+        compose.onNodeWithContentDescription("Close").performClick()
+        compose.waitUntil { closed }
+    }
+
+    // Dialog window fades are outside the Compose clock.
+    private fun settleWindow() {
+        Thread.sleep(WINDOW_ANIMATION_MS)
+        compose.waitForIdle()
+    }
+
     private fun choose(field: String, option: String) {
         compose.onNodeWithContentDescription(field).performScrollTo().performClick()
         waitText(option)
@@ -331,6 +405,8 @@ class WorkspaceCreateTest {
     }
 }
 
+private const val WINDOW_ANIMATION_MS = 600L
+
 private inline fun Bitmap.useBitmap(block: (Bitmap) -> Unit) {
     try {
         block(this)
@@ -347,9 +423,16 @@ private class CreateChoices : WorkspaceOperations {
     @Volatile var created: JsonObject? = null
 
     @Volatile var sent: JsonObject? = null
+
+    @Volatile var failCreate = false
+    val createKeys = java.util.concurrent.CopyOnWriteArrayList<String>()
     override fun request(method: String, params: JsonObject): JsonObject {
         if (method == "providers.catalog" && failProviders) error("Disconnected")
-        if (method == "workspace.create") created = params
+        if (method == "workspace.create") {
+            createKeys += params["idempotencyKey"].toString()
+            if (failCreate) error("Connection lost before the host replied.")
+            created = params
+        }
         if (method == "agent.sendMessage") sent = params
         return Json.parseToJsonElement(
             when (method) {

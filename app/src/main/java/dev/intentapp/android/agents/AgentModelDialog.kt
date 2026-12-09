@@ -112,13 +112,6 @@ fun AgentModelDialog(
                     selection.reasoning.orEmpty(),
                     modelsEnabled && (selection.efforts.isNotEmpty() || selection.reasoning != null)
                 ) { selection.reasoning = it.takeIf(String::isNotBlank) }
-                if (selection.efforts.isEmpty()) {
-                    Text(
-                        "Choose a model with reasoning options to override Auto.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = IntentScreen.secondaryText
-                    )
-                }
             }
         }
         CreationBottomBar(

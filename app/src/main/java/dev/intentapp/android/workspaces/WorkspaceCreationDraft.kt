@@ -35,6 +35,7 @@ data class WorkspaceDraft(
     val repositoryName: String = "",
     val parentPath: String = "~/Developer",
     val requestKey: String = UUID.randomUUID().toString(),
+    val keySource: String = "",
     val submitted: JsonObject? = null,
     val workspaceId: String = "",
     val agentId: String = "",
@@ -48,6 +49,14 @@ data class WorkspaceDraft(
         repositoryPath = "",
         requestKey = UUID.randomUUID().toString()
     )
+
+    val sourceId: String
+        get() =
+            if (newRepository) "new:$repositoryPath" else "github:${repository?.fullName}@$baseRef"
+
+    /** Like iOS, only a create with attachments stays locked; a plain create stays editable. */
+    fun retryable(): WorkspaceDraft =
+        if (media.isEmpty() && workspaceId.isBlank()) copy(submitted = null) else this
 
     fun back(): WorkspaceDraft = copy(
         step = when (step) {
