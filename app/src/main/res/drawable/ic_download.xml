@@ -1,0 +1,18 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- iOS Assets.xcassets/Download.imageset/Download.svg -->
+    <path
+        android:pathData="m6 9 4.94 4.94a1.5 1.5 0 0 0 2.12 0L18 9m-6-7.5v12"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.995"
+        android:strokeLineJoin="round" />
+    <path
+        android:pathData="M2.001 16.5V18a3 3 0 0 0 3 3h14a3 3 0 0 0 3-3v-1.5"
+        android:fillColor="#00000000"
+        android:strokeColor="#080808"
+        android:strokeWidth="1.995" />
+</vector>
