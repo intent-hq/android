@@ -1,5 +1,6 @@
 package dev.intentapp.android.smoke
 
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -14,7 +15,9 @@ import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
+import dev.intent.core.protocol.models.EntityDelta
 import dev.intent.core.protocol.models.Note
+import dev.intent.core.protocol.models.SubscriptionPush
 import dev.intent.core.protocol.models.Workspace
 import dev.intentapp.android.navigation.WorkspaceDestination
 import dev.intentapp.android.notes.NoteReaderScreen
@@ -22,9 +25,15 @@ import dev.intentapp.android.notes.NoteReaderState
 import dev.intentapp.android.testing.IntentTestTheme
 import dev.intentapp.android.testing.createIntentComposeRule
 import dev.intentapp.android.workspaces.WorkspaceDetailScreen
+import dev.intentapp.android.workspaces.WorkspaceListRoute
 import dev.intentapp.android.workspaces.WorkspaceListScreen
 import dev.intentapp.android.workspaces.WorkspaceListState
+import dev.intentapp.android.workspaces.WorkspaceSession
+import dev.intentapp.android.workspaces.WorkspaceStore
+import java.io.Closeable
+import java.util.concurrent.CompletableFuture
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -174,6 +183,38 @@ class WorkspaceDetailTest {
         compose.onNodeWithText("New Workspace").assertDoesNotExist()
     }
 
+    @Test
+    fun openedWorkspaceReceivesTitleAfterLeavingList() {
+        val source = LiveWorkspaceSession()
+        val store = WorkspaceStore(source)
+        var opened by mutableStateOf<String?>(null)
+        compose.setContent {
+            val state by store.state.collectAsState()
+            IntentTestTheme {
+                val id = opened
+                if (id == null) {
+                    WorkspaceListRoute(store, { opened = it })
+                } else {
+                    WorkspaceDetailScreen(state.workspaces.firstOrNull { it.id == id }) {}
+                }
+            }
+        }
+        compose.runOnIdle {
+            source.push(added = listOf(Workspace("new-work", "", repositoryName = "android")))
+            opened = "new-work"
+        }
+        compose.onNodeWithText("New Workspace").assertIsDisplayed()
+        screenshot("workspace-title-before")
+        compose.runOnIdle {
+            assertFalse(source.closed)
+            val titled = Workspace("new-work", "Fix stale title", repositoryName = "android")
+            source.push(updated = listOf(titled))
+        }
+        compose.onNodeWithText("Fix stale title").assertIsDisplayed()
+        compose.onNodeWithText("New Workspace").assertDoesNotExist()
+        screenshot("workspace-title-after")
+    }
+
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
@@ -189,5 +230,31 @@ class WorkspaceDetailTest {
             bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
         }
         bitmap.recycle()
+    }
+}
+
+private class LiveWorkspaceSession : WorkspaceSession {
+    private var onPush: ((SubscriptionPush<Workspace>) -> Unit)? = null
+    private var seq = 0L
+    var closed = false
+
+    override fun list(): CompletableFuture<List<Workspace>> =
+        CompletableFuture.completedFuture(emptyList())
+
+    override fun subscribe(
+        onPush: (SubscriptionPush<Workspace>) -> Unit,
+        onSubscribed: () -> Unit,
+        onError: (Throwable) -> Unit
+    ): Closeable {
+        this.onPush = onPush
+        closed = false
+        onSubscribed()
+        return Closeable { closed = true }
+    }
+
+    fun push(added: List<Workspace> = emptyList(), updated: List<Workspace> = emptyList()) {
+        onPush?.invoke(
+            SubscriptionPush("workspaces", "delta", ++seq, delta = EntityDelta(added, updated))
+        )
     }
 }
