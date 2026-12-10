@@ -10,6 +10,8 @@ bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "app/build/outputs/b
 REQUIRED_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 PAGE_SIZE = 16 * 1024
 PT_LOAD = 1
+# Go reaches these classes through JNI by name, so R8 must not rename or remove them.
+JNI_CLASSES = (b"Lgo/Seq;", b"Ltailcatkit/Tailcatkit;", b"Ltailcatkit/InterfaceProvider;")
 
 
 def load_alignments(elf: bytes) -> list[int]:
@@ -35,6 +37,10 @@ with zipfile.ZipFile(bundle) as archive:
     for abi in REQUIRED_ABIS:
         if f"{prefix}{abi}/libgojni.so" not in libraries:
             errors.append(f"Tailcat library is missing for {abi}")
+    dex = b"".join(archive.read(name) for name in names if name.endswith(".dex"))
+    for descriptor in JNI_CLASSES:
+        if descriptor not in dex:
+            errors.append(f"{descriptor.decode()} is missing or renamed in the DEX files")
     for name in sorted(libraries):
         if name[len(prefix):].split("/")[0] not in ("arm64-v8a", "x86_64"):
             continue
