@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Fail when a release AAB or APK lacks Tailcat or has native code that Google Play rejects."""
 from pathlib import Path
+import re
 import struct
 import sys
 import zipfile
@@ -56,7 +57,7 @@ with zipfile.ZipFile(bundle) as archive:
             errors.append(f"Tailcat library is missing for {abi}")
     classes = set()
     for name in names:
-        if name.endswith(".dex"):
+        if re.fullmatch(r"(base/dex/)?classes\d*\.dex", name):
             classes |= defined_classes(archive.read(name))
     for descriptor in JNI_CLASSES:
         if descriptor not in classes:
