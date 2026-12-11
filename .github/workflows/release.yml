@@ -90,7 +90,7 @@ jobs:
           retention-days: 1
 
   publish:
-    name: Publish to Play internal testing
+    name: Publish to Play internal and closed testing
     needs: release
     if: >-
       !cancelled() && github.ref == 'refs/heads/main' &&
@@ -143,11 +143,11 @@ jobs:
         with:
           workload_identity_provider: ${{ vars.PLAY_WORKLOAD_IDENTITY_PROVIDER }}
           service_account: ${{ vars.PLAY_SERVICE_ACCOUNT }}
-      - name: Publish signed bundle to internal testing
+      - name: Publish signed bundle to internal and closed Alpha tracks
         uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1
         with:
           serviceAccountJson: ${{ steps.auth.outputs.credentials_file_path }}
           packageName: dev.intentapp.android
           releaseFiles: intent-mobile.aab
-          track: internal
+          tracks: internal,alpha
           status: completed

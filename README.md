@@ -153,16 +153,16 @@ jarsigner -verify -verbose -certs /tmp/intent-signed.aab
 An AAB needs Play or bundletool to produce installable APKs. Do not use `apksigner` to sign an AAB.
 Do not put passwords in commands, Gradle properties, logs, or Git.
 
-### Publish to internal testing
+### Publish to internal and closed testing
 
-Each push to `main` publishes to internal testing, like iOS does with TestFlight.
+Each passing push to `main` publishes the same version code to internal testing and closed Alpha.
 CI on a `main` push builds Tailcat from source, builds the release AAB, checks it, and keeps
 it as the `play-bundle` artifact for one day. When that CI run passes, the release workflow
 downloads the same AAB without rebuilding it. A failed or cancelled CI run publishes nothing.
 A separate job signs the AAB, verifies its signature, and publishes it to the existing
-internal testing track for `dev.intentapp.android`.
-Testers use the same opt-in link for updates. Check the version code under
-**Play Console → Internal testing → Releases**. When several merges land close together,
+`internal` and `alpha` tracks for `dev.intentapp.android` in one Play edit.
+Check the version code in Play Console under **Internal testing → Releases** and
+**Closed testing → Alpha → Releases**. Closed releases may require Google review. When several merges land close together,
 CI cancels the older runs, so only the newest commit publishes.
 
 To publish again without a new commit, run **Actions → Android release → Run workflow** on
