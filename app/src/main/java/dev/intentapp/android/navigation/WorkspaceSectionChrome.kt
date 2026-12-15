@@ -27,7 +27,12 @@ internal fun WorkspaceSection(modifier: Modifier, content: @Composable () -> Uni
     Box(modifier) {
         Column { content() }
         if (actions.isNotEmpty()) {
-            ActionLauncher(actions, true, Modifier.align(Alignment.BottomEnd).padding(16.dp))
+            ActionLauncher(
+                actions,
+                true,
+                Modifier.align(Alignment.BottomEnd)
+                    .padding(end = IntentSpacing.page, bottom = 16.dp)
+            )
         }
     }
 }

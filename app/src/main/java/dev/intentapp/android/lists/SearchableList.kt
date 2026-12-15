@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.R
+import dev.intentapp.android.design.IntentSpacing
 
 @OptIn(
     androidx.compose.foundation.layout.ExperimentalLayoutApi::class
@@ -97,8 +98,8 @@ internal fun SearchableList(
             Box(Modifier.weight(1f)) {
                 content(
                     PaddingValues(
-                        start = dev.intentapp.android.design.IntentSpacing.page,
-                        end = dev.intentapp.android.design.IntentSpacing.page,
+                        start = IntentSpacing.page,
+                        end = IntentSpacing.page,
                         top = 4.dp,
                         bottom = bottomInset + keyboardInset + listBottomInset(
                             searching,
@@ -135,14 +136,14 @@ internal fun SearchableList(
             dev.intentapp.android.navigation.WorkspaceActionLauncher(
                 launcher,
                 Modifier.align(Alignment.BottomStart).padding(
-                    start = 16.dp,
+                    start = IntentSpacing.page,
                     bottom = bottomInset + 32.dp
                 )
             )
             launcher.onCreate?.let { create ->
                 Box(
                     Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 16.dp, bottom = bottomInset + 16.dp)
+                        .padding(end = IntentSpacing.page, bottom = bottomInset + 16.dp)
                 ) {
                     dev.intentapp.android.navigation.IntentLauncherButton(
                         progress = 0f,
