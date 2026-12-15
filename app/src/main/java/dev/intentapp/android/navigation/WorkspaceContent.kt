@@ -45,12 +45,7 @@ fun WorkspaceContent(
     val preferences = remember(context, sectionScope) {
         WorkspaceSectionPreferences(context, sectionScope)
     }
-    val openRecent =
-        LocalOpenRecentWorkspaceAgent.current ||
-            dev.intentapp.android.history.LocalHistoryAgent.current != null
-    val initialSection = remember(session, workspaceId, openRecent) {
-        if (openRecent) WorkspaceDestination.Conversations else preferences.load(workspaceId)
-    }
+    val initialSection = initialWorkspaceSection(session, workspaceId, preferences)
     var destination by rememberSaveable(
         session,
         workspaceId,
@@ -68,6 +63,8 @@ fun WorkspaceContent(
             section = WorkspaceDestination.Conversations
         }
     }
+    var createAgent by remember(session, workspaceId) { mutableStateOf(false) }
+    var createBrowser by remember(session, workspaceId) { mutableStateOf(false) }
     var createTerminal by remember(session, workspaceId) { mutableStateOf(false) }
     var openTerminal by remember(session, workspaceId) { mutableStateOf<String?>(null) }
     val newTerminal = {
@@ -91,9 +88,21 @@ fun WorkspaceContent(
                 preferences.save(workspaceId, it)
             }
         },
+        LocalCreateActions provides listOf(
+            ChromeAction("New agent", icon = R.drawable.ic_message_list) {
+                createAgent = true
+                section = WorkspaceDestination.Conversations
+                destination = section
+                preferences.save(workspaceId, section)
+            },
+            ChromeAction("New terminal", icon = R.drawable.ic_terminal, run = newTerminal),
+            ChromeAction("New browser", icon = R.drawable.ic_globe) {
+                createBrowser = true
+                destination = WorkspaceDestination.Browser
+            }
+        ),
         LocalChromeActions provides (
             listOf(
-                ChromeAction("New terminal", icon = R.drawable.ic_terminal, run = newTerminal),
                 ChromeAction("Terminals", icon = R.drawable.ic_terminal) {
                     destination = WorkspaceDestination.Terminals
                 },
@@ -117,7 +126,8 @@ fun WorkspaceContent(
                         session,
                         connectionId,
                         workspaceId,
-                        back
+                        back,
+                        onCreateHandled = if (createBrowser) ({ createBrowser = false }) else null
                     )
                     WorkspaceDestination.Scripts -> WorkspaceScriptsRoute(
                         session,
@@ -141,6 +151,8 @@ fun WorkspaceContent(
                         back,
                         connectionScope = sectionScope,
                         browserConnectionId = connectionId,
+                        createAgent = createAgent,
+                        onCreateHandled = { createAgent = false },
                         onOpenTerminal = {
                             openTerminal = it
                             destination = WorkspaceDestination.Terminals
@@ -182,3 +194,17 @@ private fun noteAgentSelection(
 @Composable
 private fun savedBrowserConnectionId(fallback: String): String =
     dev.intentapp.android.history.LocalHistoryNavigation.current?.connectionId ?: fallback
+
+@Composable
+private fun initialWorkspaceSection(
+    session: RpcSession,
+    workspaceId: String,
+    preferences: WorkspaceSectionPreferences
+): WorkspaceDestination {
+    val openRecent =
+        LocalOpenRecentWorkspaceAgent.current ||
+            dev.intentapp.android.history.LocalHistoryAgent.current != null
+    return remember(session, workspaceId, openRecent, preferences) {
+        if (openRecent) WorkspaceDestination.Conversations else preferences.load(workspaceId)
+    }
+}

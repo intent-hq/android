@@ -101,6 +101,11 @@ fun WorkspaceListScreen(
     val listState = rememberLazyListState()
     val canvas = IntentScreen.canvas
     val drawerButtons = dev.intentapp.android.drawers.LocalDrawerButtons.current
+    val launcher = dev.intentapp.android.navigation.LocalLauncherActions.current
+    val listActions = workspaceListMenu(showArchived, drawerButtons) {
+        showArchived = !showArchived
+        revealedId = null
+    }
     Column(modifier) {
         Row(
             Modifier.fillMaxWidth()
@@ -132,12 +137,7 @@ fun WorkspaceListScreen(
                     }
                 }
             )
-            ChromeActionsMenu(
-                workspaceListMenu(showArchived, drawerButtons) {
-                    showArchived = !showArchived
-                    revealedId = null
-                }
-            )
+            if (launcher == null) ChromeActionsMenu(listActions)
         }
         dev.intentapp.android.lists.SearchableList(
             query,
@@ -147,7 +147,7 @@ fun WorkspaceListScreen(
             },
             "Search workspaces",
             state.workspaces.isNotEmpty(),
-            launcher = dev.intentapp.android.navigation.LocalLauncherActions.current,
+            launcher = launcher?.copy(listActions = listActions),
             controls = { searching, toggleSearch ->
                 Row(
                     Modifier.fillMaxWidth().padding(horizontal = IntentSpacing.page),

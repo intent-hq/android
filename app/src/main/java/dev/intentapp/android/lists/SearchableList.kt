@@ -134,8 +134,25 @@ internal fun SearchableList(
         if (showFloatingControls && launcher != null) {
             dev.intentapp.android.navigation.WorkspaceActionLauncher(
                 launcher,
-                Modifier.align(Alignment.BottomEnd).padding(bottom = bottomInset).padding(16.dp)
+                Modifier.align(Alignment.BottomStart).padding(
+                    start = 16.dp,
+                    bottom = bottomInset + 32.dp
+                )
             )
+            launcher.onCreate?.let { create ->
+                Box(
+                    Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 16.dp, bottom = bottomInset + 16.dp)
+                ) {
+                    dev.intentapp.android.navigation.IntentLauncherButton(
+                        progress = 0f,
+                        open = false,
+                        create = true,
+                        createLabel = "New workspace",
+                        onClick = create
+                    )
+                }
+            }
         }
     }
 }

@@ -48,8 +48,9 @@ class NewAgentTest {
             waitFor("Android smoke workspace")
             compose.onNodeWithText("Android smoke workspace").performClick()
             compose.onNodeWithText("Agents").performClick()
-            compose.onNodeWithContentDescription("More actions").performClick()
-            compose.onNodeWithText("Create New Agent").performClick()
+            compose.onNodeWithContentDescription("Create").performClick()
+            screenshot("workspace-create-menu")
+            compose.onNodeWithContentDescription("New agent").performClick()
             waitFor("Developer")
             screenshot("new-agent-specialist-light")
             compose.runOnIdle { dark.value = true }

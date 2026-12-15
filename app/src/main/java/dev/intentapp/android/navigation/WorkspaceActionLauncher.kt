@@ -5,7 +5,6 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,14 +12,13 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -49,7 +47,6 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
@@ -60,6 +57,25 @@ import dev.intentapp.android.design.performMenuToggle
 
 @Composable
 internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifier = Modifier) {
+    val tiles = buildList {
+        actions.onAssistant?.let {
+            add(ChromeAction("Assistant", icon = R.drawable.intent_dandelion, run = it))
+        }
+        add(
+            ChromeAction(
+                "Connections",
+                icon = R.drawable.ic_connection_laptop,
+                run = actions.onConnections
+            )
+        )
+        add(ChromeAction("Settings", icon = R.drawable.ic_settings, run = actions.onSettings))
+        addAll(actions.listActions)
+    }
+    ActionLauncher(tiles, false, modifier)
+}
+
+@Composable
+internal fun ActionLauncher(tiles: List<ChromeAction>, create: Boolean, modifier: Modifier) {
     val haptics = LocalHapticFeedback.current
     var open by rememberSaveable { mutableStateOf(false) }
     val setOpen: (Boolean) -> Unit = { next ->
@@ -79,11 +95,13 @@ internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifie
     val modal = transition.currentState || transition.targetState
     BackHandler(open) { setOpen(false) }
     Box(
-        modifier.size(80.dp).onGloballyPositioned { anchor = it.boundsInWindow() }
+        modifier.size(if (create) 80.dp else 48.dp).onGloballyPositioned {
+            anchor = it.boundsInWindow()
+        }
             .graphicsLayer { alpha = if (modal) 0f else 1f }
             .then(if (modal) Modifier.clearAndSetSemantics {} else Modifier)
     ) {
-        IntentLauncherButton(0f, false) { setOpen(true) }
+        IntentLauncherButton(0f, false, create) { setOpen(true) }
     }
     val bounds = anchor
     if (modal && bounds != null) {
@@ -94,14 +112,14 @@ internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifie
                 decorFitsSystemWindows = false
             )
         ) {
-            LauncherOverlay(actions, bounds, progress, open, setOpen)
+            tiles.LauncherOverlay(create, bounds, progress, open, setOpen)
         }
     }
 }
 
 @Composable
-private fun LauncherOverlay(
-    actions: LauncherActions,
+private fun List<ChromeAction>.LauncherOverlay(
+    create: Boolean,
     anchor: Rect,
     progress: Float,
     open: Boolean,
@@ -117,71 +135,49 @@ private fun LauncherOverlay(
     val fraction = progress.coerceIn(0f, 1f)
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val bottom = (maxHeight - with(density) { anchor.bottom.toDp() }).coerceAtLeast(0.dp)
-        val end = (maxWidth - with(density) { anchor.right.toDp() }).coerceAtLeast(0.dp)
+        val inset = with(density) {
+            if (create) maxWidth - anchor.right.toDp() else anchor.left.toDp()
+        }
         Box(
             Modifier.matchParentSize().graphicsLayer { alpha = LAUNCHER_SHADE * fraction }
                 .background(LauncherShade).clickable(onClick = close)
-                .semantics { contentDescription = "Dismiss app launcher" }
+                .semantics {
+                    contentDescription =
+                        if (create) "Dismiss create menu" else "Dismiss app launcher"
+                }
         )
         Column(
-            Modifier.align(Alignment.BottomEnd).padding(bottom = bottom + 8.dp * fraction),
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .padding(bottom = bottom + 8.dp * fraction),
             verticalArrangement = Arrangement.spacedBy(23.dp),
-            horizontalAlignment = Alignment.End
+            horizontalAlignment = if (create) Alignment.End else Alignment.Start
         ) {
             Box(
                 Modifier.graphicsLayer {
                     alpha = fraction
                     translationY = with(density) { 20.dp.toPx() } * (1 - fraction)
                 }
-            ) { LauncherTiles(actions, open, close) }
-            Box(Modifier.padding(end = end)) {
-                IntentLauncherButton(progress, open) { onOpen(!open) }
+                    .weight(1f, fill = false)
+            ) { LauncherTiles(this@LauncherOverlay, open, close) }
+            Box(Modifier.padding(horizontal = inset.coerceAtLeast(0.dp))) {
+                IntentLauncherButton(progress, open, create) { onOpen(!open) }
             }
         }
     }
 }
 
-@Suppress("LongMethod")
 @Composable
-private fun LauncherTiles(actions: LauncherActions, enabled: Boolean, close: () -> Unit) {
-    val deviceWord = if (actions.connectionCount == 1) "Device" else "Devices"
-    val appearanceLabel = when (actions.appearance) {
-        dev.intentapp.android.settings.Appearance.Light -> "Light Mode"
-        dev.intentapp.android.settings.Appearance.Dark -> "Dark Mode"
-        dev.intentapp.android.settings.Appearance.System -> "System"
-    }
-    val tiles = buildList {
-        actions.onAssistant?.let { add(LauncherTile("assistant", "Chat With\nAssistant", it)) }
-        actions.onCreate?.let { add(LauncherTile("workspace", "New\nWorkspace", it)) }
-        add(
-            LauncherTile(
-                "connections",
-                "Connections:\n${actions.connectionCount} $deviceWord",
-                actions.onConnections,
-                badge = actions.connectionCount.takeIf { it > 0 }?.toString()
-            )
-        )
-        add(
-            LauncherTile(
-                "appearance",
-                "Appearance:\n$appearanceLabel",
-                actions.onAppearance,
-                staysOpen = true
-            )
-        )
-        add(LauncherTile("settings", "Settings", actions.onSettings))
-    }
+private fun LauncherTiles(tiles: List<ChromeAction>, enabled: Boolean, close: () -> Unit) {
     LazyRow(
         modifier = Modifier.testTag("launcher.tiles"),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 24.dp)
     ) {
-        items(tiles, key = { it.id }) { tile ->
-            val accessibleLabel = tile.label.replace('\n', ' ')
+        items(tiles, key = { it.label }) { tile ->
             Card(
                 enabled = enabled,
                 onClick = {
-                    if (!tile.staysOpen) close()
+                    close()
                     tile.run()
                 },
                 shape = RoundedCornerShape(TILE_CORNER_RADIUS),
@@ -192,11 +188,16 @@ private fun LauncherTiles(actions: LauncherActions, enabled: Boolean, close: () 
                     disabledContentColor = IntentScreen.text
                 ),
                 modifier = Modifier.width(192.dp).height(240.dp)
-                    .semantics { contentDescription = accessibleLabel }
+                    .semantics { contentDescription = tile.label }
             ) {
                 Column(Modifier.fillMaxSize().padding(24.dp)) {
                     // iOS HomeActionTiles: 24dp template icons at 30% of the foreground.
-                    LauncherTileIcon(tile, actions.appearance)
+                    Icon(
+                        painterResource(requireNotNull(tile.icon)),
+                        null,
+                        Modifier.size(24.dp),
+                        tint = IntentScreen.text.copy(alpha = ICON_ALPHA)
+                    )
                     Spacer(Modifier.weight(1f))
                     Text(tile.label, style = MaterialTheme.typography.titleMedium)
                 }
@@ -204,59 +205,6 @@ private fun LauncherTiles(actions: LauncherActions, enabled: Boolean, close: () 
         }
     }
 }
-
-@Composable
-private fun LauncherTileIcon(
-    tile: LauncherTile,
-    appearance: dev.intentapp.android.settings.Appearance
-) {
-    Box {
-        Icon(
-            painterResource(launcherIcon(tile.id, appearance)),
-            null,
-            Modifier.size(24.dp),
-            tint = MaterialTheme.colorScheme.onSurface.copy(alpha = ICON_ALPHA)
-        )
-        tile.badge?.let { count ->
-            Box(
-                Modifier
-                    .align(Alignment.TopEnd)
-                    .offset(x = 8.dp, y = (-6).dp)
-                    .background(MaterialTheme.colorScheme.primary, CircleShape)
-                    .border(2.dp, IntentScreen.surface, CircleShape)
-                    .padding(horizontal = 5.dp, vertical = 1.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    count,
-                    style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
-                    color = MaterialTheme.colorScheme.onPrimary
-                )
-            }
-        }
-    }
-}
-
-private data class LauncherTile(
-    val id: String,
-    val label: String,
-    val run: () -> Unit,
-    val badge: String? = null,
-    val staysOpen: Boolean = false
-)
-
-private fun launcherIcon(id: String, appearance: dev.intentapp.android.settings.Appearance): Int =
-    when (id) {
-        "assistant" -> R.drawable.intent_dandelion
-        "connections" -> R.drawable.ic_connection_laptop
-        "appearance" -> when (appearance) {
-            dev.intentapp.android.settings.Appearance.Light -> R.drawable.ic_brightness_full
-            dev.intentapp.android.settings.Appearance.Dark -> R.drawable.ic_night
-            dev.intentapp.android.settings.Appearance.System -> R.drawable.ic_brightness_rise
-        }
-        "settings" -> R.drawable.ic_settings
-        else -> R.drawable.ic_add
-    }
 
 private val TILE_CORNER_RADIUS = 20.dp
 private const val ICON_ALPHA = 0.3f

@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
@@ -67,7 +68,9 @@ class WorkspaceActionsTest {
         compose.onNodeWithText("Archive", substring = false).performClick()
         waitFor("Workspaces")
         compose.onNodeWithText(TITLE).assertDoesNotExist()
-        menu("Show archived")
+        compose.onNodeWithContentDescription("Open app launcher").performClick()
+        compose.onNodeWithTag("launcher.tiles").performScrollToNode(hasText("Show archived"))
+        compose.onNodeWithText("Show archived").performClick()
         compose.onNodeWithText(TITLE).assertIsDisplayed()
         compose.onNodeWithText("Archived").assertIsDisplayed()
     }

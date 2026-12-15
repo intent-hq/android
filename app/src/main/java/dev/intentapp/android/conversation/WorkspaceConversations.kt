@@ -43,7 +43,6 @@ import dev.intentapp.android.drawers.LocalCurrentHistoryAgent
 import dev.intentapp.android.drawers.LocalDrawerButtons
 import dev.intentapp.android.drawers.WorkspaceDrawers
 import dev.intentapp.android.navigation.ChromeAction
-import dev.intentapp.android.navigation.LocalChromeActions
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.scripts.WorkspaceScriptsHost
 import dev.intentapp.android.scripts.workspaceScriptsSection
@@ -78,6 +77,8 @@ fun WorkspaceConversations(
     onBack: () -> Unit,
     connectionScope: String = "",
     browserConnectionId: String = connectionScope,
+    createAgent: Boolean = false,
+    onCreateHandled: () -> Unit = {},
     onOpenTerminal: (String) -> Unit = {}
 ) {
     val watches =
@@ -103,6 +104,12 @@ fun WorkspaceConversations(
         if (historyAgent != null) selected = historyAgent
     }
     var creating by rememberSaveable(session, workspaceId) { mutableStateOf(false) }
+    LaunchedEffect(createAgent) {
+        if (createAgent) {
+            creating = true
+            onCreateHandled()
+        }
+    }
     val creation = remember(session) { NewAgentOptionsStore(RpcWorkspaceOperations(session)) }
     val recentError = recentWorkspaceAgentEntry(session, workspaceId, selected, creating) {
         selected = it
@@ -125,17 +132,7 @@ fun WorkspaceConversations(
             muteError?.let { Text(it, color = IntentScreen.error) }
             CompositionLocalProvider(
                 LocalWatchState provides watchState,
-                LocalChromeBack provides onBack,
-                LocalChromeActions provides
-                    (
-                        listOf(
-                            ChromeAction("Create New Agent", icon = R.drawable.ic_add) {
-                                creating =
-                                    true
-                            }
-                        ) +
-                            LocalChromeActions.current
-                        )
+                LocalChromeBack provides onBack
             ) {
                 listState.SaveableStateProvider("agents") {
                     WorkspaceAgentResources(

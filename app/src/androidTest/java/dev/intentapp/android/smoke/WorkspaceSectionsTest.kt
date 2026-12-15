@@ -15,9 +15,11 @@ import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToIndex
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -71,6 +73,22 @@ class WorkspaceSectionsTest {
         compose.onNodeWithText(agentAnchor).assertIsDisplayed()
         back()
         compose.onNodeWithText("Workspaces").assertIsDisplayed()
+    }
+
+    @Test
+    fun createBrowserFromContext() = connected {
+        openWorkspace()
+        compose.onNodeWithText("Context").performClick()
+        waitForText("Plan 1")
+        compose.onNodeWithContentDescription("Create").performClick()
+        compose.onNodeWithTag("launcher.tiles").performScrollToIndex(2)
+        compose.onNodeWithText("New browser").assertIsDisplayed()
+        captureMenu("workspace-create-browser")
+        compose.onNodeWithText("New browser").performClick()
+        waitForVisibleText("Address")
+        compose.onNodeWithContentDescription("Cancel").performClick()
+        back()
+        compose.onNodeWithText("Context").assertIsSelected()
     }
 
     @Test
@@ -130,15 +148,14 @@ class WorkspaceSectionsTest {
     @Test
     fun menusOnlyContainActionsForTheCurrentPage() = connected {
         screenshot("workspaces-header")
-        menu(
-            listOf("Show archived"),
-            listOf("Settings", "Connections", "Disconnect", "Create workspace"),
-            "workspaces-menu"
-        )
+        compose.onNodeWithContentDescription("Open app launcher").performClick()
+        compose.onNodeWithText("Connections").assertIsDisplayed()
+        captureMenu("workspaces-menu")
+        compose.onNodeWithContentDescription("Close app launcher").performClick()
         openWorkspace()
         screenshot("agents-header")
         menu(
-            listOf("Create New Agent", "Transfer workspace", "Rename", "Archive", "Delete"),
+            listOf("Transfer workspace", "Rename", "Archive", "Delete"),
             listOf("Settings", "Connections", "Disconnect"),
             "agents-menu"
         )
@@ -214,21 +231,24 @@ class WorkspaceSectionsTest {
     private fun menu(present: List<String>, absent: List<String>, shot: String? = null) {
         compose.onNodeWithContentDescription("More actions").performClick()
         present.forEach { compose.onNodeWithText(it).assertIsDisplayed() }
-        shot?.let { name ->
-            compose.waitForIdle()
-            val instrumentation = InstrumentationRegistry.getInstrumentation()
-            val directory = InstrumentationRegistry.getArguments()
-                .getString("additionalTestOutputDir")?.let { java.io.File(it) }
-                ?: java.io.File(instrumentation.targetContext.cacheDir, "screenshots")
-            directory.mkdirs()
-            val bitmap = instrumentation.uiAutomation.takeScreenshot()
-            java.io.File(directory, "$name.png").outputStream().use {
-                bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
-            }
-            bitmap.recycle()
-        }
+        shot?.let(::captureMenu)
         absent.forEach { compose.onNodeWithText(it).assertDoesNotExist() }
         InstrumentationRegistry.getInstrumentation().sendKeyDownUpSync(KeyEvent.KEYCODE_BACK)
+    }
+
+    private fun captureMenu(name: String) {
+        compose.waitForIdle()
+        InstrumentationRegistry.getInstrumentation().uiAutomation.waitForIdle(200, 5_000)
+        val instrumentation = InstrumentationRegistry.getInstrumentation()
+        val directory = InstrumentationRegistry.getArguments()
+            .getString("additionalTestOutputDir")?.let { java.io.File(it) }
+            ?: java.io.File(instrumentation.targetContext.cacheDir, "screenshots")
+        directory.mkdirs()
+        val bitmap = instrumentation.uiAutomation.takeScreenshot()
+        java.io.File(directory, "$name.png").outputStream().use {
+            bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it)
+        }
+        bitmap.recycle()
     }
 
     private fun screenshot(name: String) {
