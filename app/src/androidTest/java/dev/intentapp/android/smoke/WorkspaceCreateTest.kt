@@ -44,6 +44,36 @@ import org.junit.runner.RunWith
 class WorkspaceCreateTest {
     @get:Rule val compose = createIntentComposeRule()
 
+    @Test fun reopeningPickerReusesListsAndPreservesSearchedSelection() {
+        val fake = CreateChoices()
+        val workflow = CreationWorkflow(fake)
+        var visible by mutableStateOf(true)
+        compose.setContent {
+            IntentTheme { if (visible) WorkspaceCreateScreen(workflow, {}, {}) }
+        }
+        waitText("android")
+        compose.runOnIdle { visible = false }
+        compose.waitForIdle()
+        compose.runOnIdle { visible = true }
+        compose.onNodeWithText("android").assertExists()
+        compose.onNodeWithText("Loading repositories…").assertDoesNotExist()
+        screenshot("creation-cached-repositories")
+        compose.onNodeWithContentDescription("Search repositories").performClick()
+        compose.onNodeWithText("Search repositories").performTextInput("other")
+        waitText("other-project")
+        compose.onNodeWithText("android").assertDoesNotExist()
+        compose.onNodeWithText("other-project").performClick()
+        waitText("feature")
+        tap("feature")
+        compose.onNodeWithContentDescription("Back").performClick()
+        waitText("other-project")
+        compose.onNodeWithText("other-project").performClick()
+        waitText("feature")
+        assertEquals("feature", workflow.draft.value.baseRef)
+        assertEquals(1, fake.branchLoads.get())
+        assertEquals(1, fake.listLoads.get())
+    }
+
     @Test fun repositoryBranchAndAgentStepsCreateWithReasoning() {
         val fake = CreateChoices()
         val workflow = CreationWorkflow(fake)
@@ -52,7 +82,6 @@ class WorkspaceCreateTest {
         waitText("android")
         screenshot("creation-repositories")
         compose.onNodeWithText("android").performClick()
-        tap("Next")
         waitText("main")
         screenshot("creation-branches")
         tap("Next")
@@ -416,6 +445,9 @@ private inline fun Bitmap.useBitmap(block: (Bitmap) -> Unit) {
 }
 
 private class CreateChoices : WorkspaceOperations {
+    val listLoads = java.util.concurrent.atomic.AtomicInteger()
+    val branchLoads = java.util.concurrent.atomic.AtomicInteger()
+
     @Volatile var exists = false
 
     @Volatile var failProviders = false
@@ -427,6 +459,15 @@ private class CreateChoices : WorkspaceOperations {
     @Volatile var failCreate = false
     val createKeys = java.util.concurrent.CopyOnWriteArrayList<String>()
     override fun request(method: String, params: JsonObject): JsonObject {
+        if (method == "github.repos.list") {
+            listLoads.incrementAndGet()
+        }
+        if (method == "github.branches.list") branchLoads.incrementAndGet()
+        if (method == "github.repos.search" && params["query"] == JsonPrimitive("other")) {
+            return Json.parseToJsonElement(
+                """{"repos":[{"owner":"intent-hq","name":"other-project"}]}"""
+            ) as JsonObject
+        }
         if (method == "providers.catalog" && failProviders) error("Disconnected")
         if (method == "workspace.create") {
             createKeys += params["idempotencyKey"].toString()

@@ -174,7 +174,7 @@ private fun CurrentListFilter(currentOnly: Boolean?, onCurrentOnly: (Boolean) ->
 /** iOS WorkspaceSearchInput: a bottom search field and close button that ride above the keyboard. */
 @Suppress("LongParameterList") // Query state, label, close action, focus and placement.
 @Composable
-private fun SearchInput(
+internal fun SearchInput(
     query: String,
     onQuery: (String) -> Unit,
     label: String,

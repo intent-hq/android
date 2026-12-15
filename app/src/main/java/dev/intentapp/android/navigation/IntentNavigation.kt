@@ -111,6 +111,13 @@ fun IntentNavigation(
         remember(session) { PhotoAttachmentStore(CreationMediaSource(context, session)) }
     var assistant by rememberSaveable(session) { mutableStateOf(false) }
     val connectionReady = LocalConnectionReady.current
+    LaunchedEffect(creation, connectionReady) {
+        if (!connectionReady) {
+            creation.repositories.clear()
+        } else {
+            runCatching { creation.repositories.repositories("") }
+        }
+    }
     val authority = remember(session) {
         HostAuthorityStore {
             session.request("principal.me").thenApply { principal ->

@@ -1,8 +1,9 @@
 {
   "iosRepo": "intent-hq/ios",
-  "commit": "520763bc23baf49bf188ed8963de077cfa0c9368",
+  "commit": "91b93abeb2beb95f8351a758f464f91aca1ad8ce",
   "appVersion": "1.1.9",
-  "updatedAt": "2026-12-15T23:14:00Z",
+  "updatedAt": "2026-12-15T23:50:00Z",
+  "pickerParity": "Tap a repository to open branch selection. Remember the selected repository and branch and reuse nonempty lists for 60 seconds per connection.",
   "splitMenuParity": "Workspace list has separate navigation and new workspace controls. Workspace sections offer agent, terminal and browser creation. Android retains its existing Assistant route and list filters.",
   "composerMultilineParity": "Conversation drafts stack above trailing controls when they contain a newline or exceed the compact text width. Android measures the compact slot from the current controls even while stacked, keeps the same editor, and caps its scrolling height at 120dp.",
   "onboardingParity": "PairingScreen, ManualConnectionSheet, and PairingConfirmation match iOS PairingView and ManualTokenEntryView/ConnectionSheet 1:1: full-bleed centered Connect to Intent landing (without the top bar or extra footer copy on first-run onboarding), prominent Scan QR Code card with 64dp lime tile and iOS ConnectQR vector, transparent Manual Connection row with aligned 64dp surface tile and iOS ConnectManual vector, 44dp rounded Manual Connection bottom sheet with top-left Close button, uppercase eyebrow labels, three borderless 64dp surface fields (Host / Tailcat Address, Port, API Token with iOS clipboard paste and eye visibility icons), inline validation/probe error, and 64dp Connect button that immediately probes the TLS certificate and opens a single Verify Server Identity (Cancel / Trust & Connect) alert while keeping explicit Fetch certificate gating for untrusted deep links.",
