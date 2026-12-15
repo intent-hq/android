@@ -25,6 +25,7 @@ import dev.intentapp.android.workspaces.CreationMenuChoice
 import dev.intentapp.android.workspaces.CreationNext
 import dev.intentapp.android.workspaces.CreationOptionField
 import dev.intentapp.android.workspaces.WorkspaceOperations
+import dev.intentapp.android.workspaces.providerRevision
 import kotlinx.coroutines.launch
 
 /** iOS ModelPickerView: AgentModelFields select menus over Close and Save controls. */
@@ -41,8 +42,9 @@ fun AgentModelDialog(
     val selection =
         remember(agent.id) { AgentModelSelection(agent, operations, controls, onChanged) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(selection) { selection.load() }
-    LaunchedEffect(selection.provider) { selection.loadModels() }
+    val revision = providerRevision(operations)
+    LaunchedEffect(selection, revision) { selection.load() }
+    LaunchedEffect(selection.provider, revision) { selection.loadModels() }
     val enabled = !selection.busy
     val modelsEnabled = enabled && !selection.loadingModels && !selection.loading
     ModalBottomSheet(

@@ -4,6 +4,7 @@ import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intentapp.android.agents.AgentSpecialist
 import dev.intentapp.android.agents.NewAgentOptions
 import dev.intentapp.android.agents.NewAgentOptionsStore
+import dev.intentapp.android.agents.creationModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.serialization.Serializable
@@ -73,8 +74,8 @@ class CreationWorkflow(
         }
     }
     fun create(): String {
-        if (draft.value.submitted == null) {
-            val current = draft.value
+        val current = draft.value
+        val input = if (current.submitted == null) {
             val catalog = options.load()
             require(catalog.providers.any { it.id == current.provider && it.selectable }) {
                 "Choose a signed-in provider. Refresh agent choices."
@@ -85,16 +86,16 @@ class CreationWorkflow(
             ) {
                 "Choose a specialist. Refresh agent choices."
             }
-            val models = options.models(current.provider)
-            val selected = models.firstOrNull { it.id == current.model }
+            val models = options.creationModels(current.provider, current.model)
+            val specialist = catalog.specialists.firstOrNull { it.id == current.specialist }
+            val selected = models.creationModel(current.provider, current.model, specialist)
             require(current.model.isBlank() || selected != null) { "Choose an available model." }
-            require(
-                current.reasoning.isBlank() || current.reasoning in selected?.effortLevels.orEmpty()
-            ) {
-                "Choose an available reasoning level."
-            }
+            val reasoning = current.reasoning.takeIf { it in selected?.effortLevels.orEmpty() }
+            current.copy(model = selected?.id.orEmpty(), reasoning = reasoning.orEmpty())
+        } else {
+            current
         }
-        val id = CreationSubmission(operations, upload, ::update).submit(draft.value)
+        val id = CreationSubmission(operations, upload, ::update).submit(input)
         draft.value.media.forEach { java.io.File(it.path).delete() }
         update(WorkspaceDraft())
         return id

@@ -57,8 +57,7 @@ class NewAgentTest {
             screenshot("new-agent-specialist-dark")
             compose.runOnIdle { dark.value = false }
             compose.onNodeWithText("Next").performClick()
-            waitFor("Test model")
-            compose.onNodeWithText("Test model").performScrollTo().performClick()
+            waitFor("Default (Test model)")
             compose.onNodeWithText("high").performScrollTo().performClick()
             screenshot("new-agent-model-light")
             compose.runOnIdle { dark.value = true }
@@ -108,11 +107,13 @@ class NewAgentTest {
                     {"id":"developer","name":"Developer","role":"implementor","description":"Implements features and fixes."}
                 ]}""",
             "providers.catalog" to
-                """{"providers":[{"id":"codex","name":"Codex","visible":true,"canBeDisabled":false}]}""",
+                """{"providers":[{"id":"codex","name":"Codex","visible":true,"canBeDisabled":false,"supportsProfiles":true}],
+                   "profiles":[{"baseProviderId":"codex","providerRef":"codex@work","name":"Work"}]}""",
             "settings.get" to """{"path":"providers.enabled","value":null}""",
-            "host.providerAuthStatus" to """{"providers":[{"id":"codex","authenticated":true}]}""",
+            "host.providerAuthStatus" to
+                """{"providers":[{"id":"codex","authenticated":true},{"id":"codex@work","authenticated":false}]}""",
             "models.list" to
-                """{"models":[{"id":"test-model","name":"Test model","provider":"codex","effortLevels":["low","high"]}]}""",
+                """{"models":[{"id":"test-model","name":"Test model","provider":"codex","isDefault":true,"effortLevels":["low","high"]}]}""",
             "agent.create" to """{"agent":{"id":"new-agent","name":"Developer"}}""",
             "agent.get" to """{"agent":{"id":"new-agent","name":"Developer"}}""",
             "agent.getQueue" to """{"success":true,"queue":[]}""",

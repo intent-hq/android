@@ -72,7 +72,7 @@ class CreationParityTest {
         assertEquals(listOf("main", "feature"), choices.branches)
     }
 
-    @Test fun creationWithoutSpecialistPassesValidationAndOmitsWireField() {
+    @Test fun creationWithoutSpecialistSendsTheCatalogDefault() {
         val operations = CreationFakeOperations { method, params ->
             when (method) {
                 "providers.catalog" -> json(
@@ -83,9 +83,13 @@ class CreationParityTest {
                     """{"providers":[{"id":"codex","authenticated":true}]}"""
                 )
                 "specialist.list" -> json("""{"specialists":[]}""")
-                "models.list" -> json("""{"models":[]}""")
+                "models.list" -> json(
+                    """{"models":[{"id":"first","provider":"codex"},
+                        {"id":"default-model","provider":"codex","isDefault":true}]}"""
+                )
                 "workspace.create" -> {
                     assertFalse(params.obj("initialAgent").containsKey("specialist"))
+                    assertEquals("default-model", params.obj("initialAgent").string("model"))
                     json("""{"workspace":{"id":"created"}}""")
                 }
                 else -> error(method)

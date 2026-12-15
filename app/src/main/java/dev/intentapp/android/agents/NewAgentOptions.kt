@@ -21,22 +21,37 @@ data class AgentSpecialist(
     val resolvedModel: String? = null,
     val resolvedProvider: String? = null,
     val icon: String? = null
-) {
-    fun defaultLabel(provider: String): String = if (resolvedProvider == provider &&
-        resolvedModel != null
-    ) {
-        "Default ($resolvedModel)"
-    } else {
-        "Provider default"
-    }
-}
+)
 
 data class AgentModelChoice(
     val id: String,
     val name: String,
     val provider: String,
-    val effortLevels: List<String> = emptyList()
+    val effortLevels: List<String> = emptyList(),
+    val isDefault: Boolean = false
 )
+
+internal fun List<AgentModelChoice>.defaultModel(
+    provider: String,
+    specialist: AgentSpecialist?
+): AgentModelChoice? {
+    val pinned = specialist?.takeIf { it.resolvedProvider == provider }?.resolvedModel
+    return firstOrNull { it.provider == provider && it.id == pinned }
+        ?: firstOrNull { it.provider == provider && it.isDefault }
+}
+
+internal fun List<AgentModelChoice>.creationModel(
+    provider: String,
+    model: String,
+    specialist: AgentSpecialist?
+): AgentModelChoice? = if (model.isBlank()) {
+    defaultModel(provider, specialist) ?: firstOrNull { it.provider == provider }
+} else {
+    firstOrNull { it.provider == provider && it.id == model }
+}
+
+internal fun AgentModelChoice?.creationDefaultLabel(): String =
+    this?.let { "Default (${it.name})" } ?: "Provider default"
 
 data class NewAgentOptions(
     val specialists: List<AgentSpecialist>,
@@ -70,12 +85,21 @@ data class NewAgentDraft(
                 it.id == provider && it.selectable
             }
         ) { "Choose a signed-in provider" }
-        val selectedModel = models.firstOrNull { it.id == model && it.provider == provider }
+        val selectedModel = models.creationModel(
+            provider,
+            model,
+            options.specialists.first {
+                it.id ==
+                    specialist
+            }
+        )
         return buildJsonObject {
             put("workspaceId", workspaceId)
             put("specialistId", specialist)
             if (name.isNotEmpty()) put("name", name)
-            if (provider != "auggie") put("provider", provider)
+            if (provider != "auggie" || options.providers.any { it.id.startsWith("auggie@") }) {
+                put("provider", provider)
+            }
             selectedModel?.let {
                 put("model", it.id)
                 if (reasoning in it.effortLevels) put("reasoningEffort", reasoning)
@@ -85,7 +109,7 @@ data class NewAgentDraft(
 }
 
 /** Uses the workspace provider policy without changing the Create workspace form. */
-class NewAgentOptionsStore(private val operations: WorkspaceOperations) {
+class NewAgentOptionsStore(internal val operations: WorkspaceOperations) {
     fun load(): NewAgentOptions = NewAgentOptions(
         specialists = operations.request("specialist.list").rows("specialists")
             .filter { it["hidden"] != JsonPrimitive(true) && it.text("role") != "internal" }
@@ -113,8 +137,19 @@ class NewAgentOptionsStore(private val operations: WorkspaceOperations) {
             provider,
             (it["effortLevels"] as? JsonArray).orEmpty()
                 .mapNotNull { level -> (level as? JsonPrimitive)?.contentOrNull }
-                .filter(String::isNotBlank).distinct()
+                .filter(String::isNotBlank).distinct(),
+            it["isDefault"] == JsonPrimitive(true)
         )
+    }
+
+    @Suppress("TooGenericExceptionCaught") // Use the host default if model discovery fails.
+    internal fun creationModels(provider: String, model: String): List<AgentModelChoice> = try {
+        models(provider)
+    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+        throw cancelled
+    } catch (failure: Exception) {
+        if (model.isNotBlank()) throw failure
+        emptyList()
     }
 
     fun create(
