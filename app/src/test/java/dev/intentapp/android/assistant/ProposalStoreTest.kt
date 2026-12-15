@@ -1,5 +1,6 @@
 package dev.intentapp.android.assistant
 
+import dev.intentapp.android.workspaces.CreationRepository
 import java.util.concurrent.CompletableFuture
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -19,6 +20,42 @@ class ProposalStoreTest {
         store.apply(creation(), "message", emptySet(), "Corrected", "New instructions")
         assertEquals("Corrected", server.creations.last().text("title"))
         assertEquals("applied", server.resolution)
+    }
+
+    @Test fun changingRepositoryClearsOriginalCheckoutAndSendsEditedAgent() {
+        val server = ProposalFake()
+        val store = ProposalStore(server::request, "__chief__", "agent")
+        val proposal = creation().copy(
+            payload = json(
+                """
+                {"operation":"workspace.create","params":{"repositoryPath":"/repo",
+                "githubUrl":"https://github.com/acme/original","clonePath":"/clone","baseRef":"old",
+                "prNumber":7,"initialAgent":{"name":"Original","specialist":"developer"}}}
+                """.trimIndent()
+            ) as JsonObject
+        )
+        val draft = proposal.initialDraft().copy(
+            repository = CreationRepository("acme", "replacement", "main"),
+            baseRef = "",
+            prompt = "Edited instructions",
+            specialist = "reviewer",
+            provider = "codex",
+            model = "example",
+            reasoning = "high"
+        )
+        store.apply(proposal, "message", emptySet(), draft)
+        val request = server.creations.single()
+        assertEquals("https://github.com/acme/replacement", request.text("githubUrl"))
+        listOf("repositoryPath", "clonePath", "prNumber", "baseRef").forEach {
+            assertNull(request[it])
+        }
+        val agent = request["initialAgent"].objectValue()
+        assertEquals("Edited instructions", agent.text("prompt"))
+        assertEquals("reviewer", agent.text("specialist"))
+        assertEquals("Agent", agent.text("name"))
+        assertEquals("codex", agent.text("provider"))
+        assertEquals("example", agent.text("model"))
+        assertEquals("high", agent.text("reasoningEffort"))
     }
 
     @Test fun partialBulkSuccessRetriesOnlyUnconfirmedItems() {

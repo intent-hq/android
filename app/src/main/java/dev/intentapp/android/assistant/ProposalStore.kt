@@ -2,6 +2,10 @@ package dev.intentapp.android.assistant
 
 import dev.intent.core.protocol.session.RpcException
 import dev.intent.core.protocol.session.RpcSession
+import dev.intentapp.android.agents.NewAgentOptionsStore
+import dev.intentapp.android.workspaces.CreationRepositoryStore
+import dev.intentapp.android.workspaces.WorkspaceDraft
+import dev.intentapp.android.workspaces.WorkspaceOperations
 import java.io.Closeable
 import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -39,6 +43,17 @@ class ProposalStore(
     val state = mutable.asStateFlow()
     private var closed = false
     private val creationRequests = mutableMapOf<String, JsonObject>()
+
+    private val optionsOperations = object : WorkspaceOperations {
+        override fun request(method: String, params: JsonObject): JsonObject =
+            this@ProposalStore.request(method, params).get() as? JsonObject
+                ?: error("Invalid host response")
+
+        override fun events(workspaceId: String, receive: (JsonObject) -> Unit): Closeable =
+            error("Proposal options do not subscribe to events")
+    }
+    internal val agentOptions = NewAgentOptionsStore(optionsOperations)
+    internal val sources = CreationRepositoryStore(optionsOperations)
 
     fun key(proposal: ActionProposal, message: String): String = "$message:${proposal.id}"
 
@@ -99,6 +114,20 @@ class ProposalStore(
         selected: Set<String>,
         title: String = proposal.creationTitle,
         prompt: String = proposal.prompt
+    ) = apply(
+        proposal,
+        message,
+        selected,
+        proposal.initialDraft().copy(title = title, prompt = prompt)
+    )
+
+    @Synchronized
+    @Suppress("ReturnCount")
+    fun apply(
+        proposal: ActionProposal,
+        message: String,
+        selected: Set<String>,
+        draft: WorkspaceDraft
     ) {
         if (closed || state.value.busy) return
         if (proposal.method == null && !proposal.creation) return
@@ -109,7 +138,7 @@ class ProposalStore(
                 check(state.value.canCreate) {
                     "Workspace creation is unavailable for this account."
                 }
-                create(proposal, message, title, prompt)
+                create(proposal, message, draft)
             } else {
                 val receipt = key(proposal, message)
                 var chain = CompletableFuture.completedFuture(Unit)
@@ -150,15 +179,13 @@ class ProposalStore(
     private fun create(
         proposal: ActionProposal,
         message: String,
-        title: String,
-        prompt: String
+        draft: WorkspaceDraft
     ): CompletableFuture<Unit> {
         val receipt = key(proposal, message)
         if (state.value.created[receipt] != null) return CompletableFuture.completedFuture(Unit)
         val requestParams = creationRequests.getOrPut(receipt) {
             proposal.creationRequest(
-                title,
-                prompt,
+                draft,
                 "android-proposal:$workspaceId:$agentId:$receipt"
             )
         }

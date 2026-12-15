@@ -1,8 +1,9 @@
 {
   "iosRepo": "intent-hq/ios",
-  "commit": "91b93abeb2beb95f8351a758f464f91aca1ad8ce",
+  "commit": "2bc698df6684af383ae5ca1cb9e911425d24cd25",
   "appVersion": "1.1.9",
-  "updatedAt": "2026-12-15T23:50:00Z",
+  "updatedAt": "2026-12-15T23:58:00Z",
+  "recentParity": "Reviewed iOS #1169, #1175, #1174, #1180, #1164, #1176, #1178, #1183 and #1182. Android supports provider accounts and creation model defaults, editable Assistant proposals, folding completed work and filtering repeated quota text. Android still uses raw chat history and Media3 playback.",
   "pickerParity": "Tap a repository to open branch selection. Remember the selected repository and branch and reuse nonempty lists for 60 seconds per connection.",
   "splitMenuParity": "Workspace list has separate navigation and new workspace controls. Workspace sections offer agent, terminal and browser creation. Assistant opens a session-only conversation list with + for a new chat and a menu to return to Workspaces.",
   "composerMultilineParity": "Conversation drafts stack above trailing controls when they contain a newline or exceed the compact text width. Android measures the compact slot from the current controls even while stacked, keeps the same editor, and caps its scrolling height at 120dp.",

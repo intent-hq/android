@@ -101,11 +101,24 @@ internal fun CreationSourceCard(
         draft.repository?.fullName.orEmpty()
     }
     val branch = draft.baseRef.ifBlank { draft.repository?.defaultBranch.orEmpty() }
+    CreationSourceCard(name, branch, draft.newRepository, enabled, modifier, onEdit)
+}
+
+@Composable
+@Suppress("LongParameterList") // The proposal supplies its own source label.
+internal fun CreationSourceCard(
+    name: String,
+    branch: String,
+    newRepository: Boolean,
+    enabled: Boolean,
+    modifier: Modifier = Modifier,
+    onEdit: () -> Unit
+) {
     val secondary = IntentScreen.secondaryText
     val foreground = IntentScreen.text
-    val detail = if (draft.newRepository || branch.isBlank()) {
+    val detail = if (newRepository || branch.isBlank()) {
         buildAnnotatedString {
-            append(if (draft.newRepository) NEW_REPOSITORY_DETAIL else "Default branch")
+            append(if (newRepository) NEW_REPOSITORY_DETAIL else "Default branch")
         }
     } else {
         buildAnnotatedString {
