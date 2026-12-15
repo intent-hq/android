@@ -252,9 +252,19 @@ fun WorkspaceConversations(
                     )
                 }
             }
+            val preferences = remember(context) {
+                context.getSharedPreferences(
+                    "conversation-display",
+                    android.content.Context.MODE_PRIVATE
+                )
+            }
+            var collapseOutput by remember(preferences) {
+                mutableStateOf(preferences.getBoolean("collapse-intermediate-output", true))
+            }
             CompositionLocalProvider(
                 dev.intentapp.android.assistant.LocalProposalStore provides proposals,
                 LocalCurrentHistoryAgent provides agentId,
+                LocalCollapseIntermediateOutput provides collapseOutput,
                 LocalConversationAgent provides agentState.agents.firstOrNull {
                     it.id == agentId
                 }
@@ -281,6 +291,20 @@ fun WorkspaceConversations(
                                     icon = R.drawable.ic_settings,
                                     group = true
                                 ) { action = "Model settings" },
+                                ChromeAction(
+                                    if (collapseOutput) {
+                                        "Expand intermediate output"
+                                    } else {
+                                        "Collapse intermediate output"
+                                    }
+                                ) {
+                                    collapseOutput = !collapseOutput
+                                    preferences.edit()
+                                        .putBoolean(
+                                            "collapse-intermediate-output",
+                                            collapseOutput
+                                        ).apply()
+                                },
                                 ChromeAction(
                                     "Rename",
                                     enabled = agent != null,
