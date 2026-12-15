@@ -5,6 +5,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -133,27 +134,36 @@ internal fun SearchableList(
             ) { Icon(painterResource(R.drawable.ic_search), label) }
         }
         if (showFloatingControls && launcher != null) {
-            dev.intentapp.android.navigation.WorkspaceActionLauncher(
-                launcher,
-                Modifier.align(Alignment.BottomStart).padding(
-                    start = IntentSpacing.page,
-                    bottom = bottomInset + 32.dp
-                )
+            IndexControls(launcher, "New workspace", bottomInset)
+        }
+    }
+}
+
+@Composable
+internal fun BoxScope.IndexControls(
+    launcher: dev.intentapp.android.navigation.LauncherActions,
+    createLabel: String,
+    bottomInset: Dp = 0.dp
+) {
+    dev.intentapp.android.navigation.WorkspaceActionLauncher(
+        launcher,
+        Modifier.align(Alignment.BottomStart).padding(
+            start = IntentSpacing.page,
+            bottom = bottomInset + 32.dp
+        )
+    )
+    launcher.onCreate?.let { create ->
+        Box(
+            Modifier.align(Alignment.BottomEnd)
+                .padding(end = IntentSpacing.page, bottom = bottomInset + 16.dp)
+        ) {
+            dev.intentapp.android.navigation.IntentLauncherButton(
+                progress = 0f,
+                open = false,
+                create = true,
+                createLabel = createLabel,
+                onClick = create
             )
-            launcher.onCreate?.let { create ->
-                Box(
-                    Modifier.align(Alignment.BottomEnd)
-                        .padding(end = IntentSpacing.page, bottom = bottomInset + 16.dp)
-                ) {
-                    dev.intentapp.android.navigation.IntentLauncherButton(
-                        progress = 0f,
-                        open = false,
-                        create = true,
-                        createLabel = "New workspace",
-                        onClick = create
-                    )
-                }
-            }
         }
     }
 }

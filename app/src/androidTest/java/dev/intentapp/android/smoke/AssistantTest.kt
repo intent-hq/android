@@ -53,6 +53,31 @@ import org.junit.runner.RunWith
 class AssistantTest {
     @get:Rule val compose = createIntentComposeRule()
 
+    @Test fun assistantIndexOpensNewAndExistingChats() {
+        withSession { session, _ ->
+            AssistantStore({ method, params -> session.request(method, params) }).use { store ->
+                compose.setContent {
+                    dev.intentapp.android.testing.IntentTestTheme(true) {
+                        CompositionLocalProvider(
+                            dev.intentapp.android.navigation.LocalLauncherActions provides
+                                dev.intentapp.android.navigation.LauncherActions({}, {})
+                        ) {
+                            AssistantScreen(store, {}) { Text("Conversation $it") }
+                        }
+                    }
+                }
+                waitText("No Assistant conversations yet.")
+                compose.onNodeWithContentDescription("New conversation").performClick()
+                waitText("Conversation thread-1")
+                compose.onNodeWithContentDescription("Back").performClick()
+                waitText("Assistant 1")
+                screenshot("assistant-index")
+                compose.onNodeWithText("Assistant 1").performClick()
+                waitText("Conversation thread-1")
+            }
+        }
+    }
+
     @Test fun newThreadHistorySelectionAndConfirmedDelete() {
         withSession { session, server ->
             val store = AssistantStore({ method, params -> session.request(method, params) })

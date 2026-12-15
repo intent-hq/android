@@ -48,34 +48,50 @@ fun AssistantScreen(
     val state by store.state.collectAsState()
     var history by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<String?>(null) }
+    val launcher = dev.intentapp.android.navigation.LocalLauncherActions.current
+    var inChat by rememberSaveable { mutableStateOf(false) }
+    val back = { if (launcher != null) inChat = false else onBack() }
+    BackHandler(launcher != null && inChat) { inChat = false }
     BackHandler(history) { history = false }
     LaunchedEffect(store) { store.refresh() }
-    CompositionLocalProvider(LocalChromeActions provides emptyList()) {
-        Column {
-            CompactAppBar(
-                "Assistant",
-                onBack = {
-                    if (history) history = false else onBack()
-                },
-                actions = listOf(
-                    ChromeAction("New conversation", state.loaded && state.owner && !state.busy) {
-                        store.create()
-                        history = false
+    if (!inChat && launcher != null) {
+        AssistantIndex(
+            store,
+            launcher.copy(onWorkspaces = onBack, onAssistant = null),
+            onOpen = { inChat = true },
+            onDelete = { deleting = it }
+        )
+    } else {
+        CompositionLocalProvider(LocalChromeActions provides emptyList()) {
+            Column {
+                CompactAppBar(
+                    "Assistant",
+                    onBack = {
+                        if (history) history = false else back()
                     },
-                    ChromeAction("Assistant history") { history = true },
-                    ChromeAction("Refresh Assistant", !state.busy) { store.refresh() }
+                    actions = listOf(
+                        ChromeAction(
+                            "New conversation",
+                            state.loaded && state.owner && !state.busy
+                        ) {
+                            store.create()
+                            history = false
+                        },
+                        ChromeAction("Assistant history") { history = true },
+                        ChromeAction("Refresh Assistant", !state.busy) { store.refresh() }
+                    )
                 )
-            )
-            if (!history) AssistantError(state, store::refresh)
-            when {
-                state.owner && state.selectedId != null -> key(state.selectedId) {
-                    conversation(state.selectedId!!)
+                if (!history) AssistantError(state, store::refresh)
+                when {
+                    state.owner && state.selectedId != null -> key(state.selectedId) {
+                        conversation(state.selectedId!!)
+                    }
+                    state.loading -> CircularProgressIndicator(Modifier.padding(24.dp))
+                    else -> AssistantEmptyState(
+                        state.loaded && state.owner && !state.busy,
+                        store::create
+                    )
                 }
-                state.loading -> CircularProgressIndicator(Modifier.padding(24.dp))
-                else -> AssistantEmptyState(
-                    state.loaded && state.owner && !state.busy,
-                    store::create
-                )
             }
         }
     }

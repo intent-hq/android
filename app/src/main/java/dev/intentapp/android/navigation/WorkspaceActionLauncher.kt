@@ -61,6 +61,9 @@ internal fun WorkspaceActionLauncher(actions: LauncherActions, modifier: Modifie
         actions.onAssistant?.let {
             add(ChromeAction("Assistant", icon = R.drawable.intent_dandelion, run = it))
         }
+        actions.onWorkspaces?.let {
+            add(ChromeAction("Workspaces", icon = R.drawable.ic_folder, run = it))
+        }
         add(
             ChromeAction(
                 "Connections",

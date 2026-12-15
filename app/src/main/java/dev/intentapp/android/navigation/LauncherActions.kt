@@ -7,6 +7,7 @@ internal data class LauncherActions(
     val onSettings: () -> Unit,
     val onCreate: (() -> Unit)? = null,
     val onAssistant: (() -> Unit)? = null,
+    val onWorkspaces: (() -> Unit)? = null,
     val listActions: List<ChromeAction> = emptyList()
 )
 
