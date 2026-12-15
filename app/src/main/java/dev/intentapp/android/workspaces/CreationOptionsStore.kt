@@ -116,9 +116,13 @@ internal fun providerDisplayName(id: String): String = when (id) {
 }
 
 @Composable
-internal fun providerRevision(operations: WorkspaceOperations): Int = produceState(0, operations) {
-    callbackFlow {
-        val lease = operations.providerChanges { trySend(Unit) }
-        awaitClose { lease.close() }
-    }.collect { value++ }
-}.value
+internal fun providerRevision(operations: WorkspaceOperations): Int {
+    var revision by remember(operations) { mutableIntStateOf(0) }
+    LaunchedEffect(operations) {
+        callbackFlow {
+            val lease = operations.providerChanges { trySend(Unit) }
+            awaitClose { lease.close() }
+        }.collect { revision++ }
+    }
+    return revision
+}
