@@ -22,14 +22,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
-import com.journeyapps.barcodescanner.ScanContract
-import com.journeyapps.barcodescanner.ScanOptions
 import dev.intentapp.android.connection.ConnectionController
 import dev.intentapp.android.connection.ConnectionRoot
 import dev.intentapp.android.connection.ConnectionViewModel
 import dev.intentapp.android.connection.LaunchSplash
 import dev.intentapp.android.connection.LocalNetworkPermissionGate
-import dev.intentapp.android.connection.PairingScannerActivity
+import dev.intentapp.android.connection.ScanPairingCodeContract
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.settings.AppPreferences
 import dev.intentapp.android.settings.Appearance
@@ -41,8 +39,8 @@ class MainActivity : ComponentActivity() {
     private var notificationWorkspace by mutableStateOf<Pair<String, String>?>(null)
     private val preferences by lazy { AppPreferences(applicationContext) }
     private var pendingIntent by mutableStateOf<Intent?>(null)
-    private val scanner = registerForActivityResult(ScanContract()) { result ->
-        result.contents?.let(model.controller::prepareLink)
+    private val scanner = registerForActivityResult(ScanPairingCodeContract()) { code ->
+        code?.let(model.controller::prepareLink)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -77,15 +75,7 @@ class MainActivity : ComponentActivity() {
                                 model.controller,
                                 preferences = preferences,
                                 notificationWorkspace = notificationWorkspace,
-                                onScan = {
-                                    scanner.launch(
-                                        ScanOptions().setDesiredBarcodeFormats(ScanOptions.QR_CODE)
-                                            .setCaptureActivity(PairingScannerActivity::class.java)
-                                            .setOrientationLocked(false)
-                                            .setPrompt("Scan the Intent pairing code")
-                                            .setBeepEnabled(false).setBarcodeImageEnabled(false)
-                                    )
-                                },
+                                onScan = { scanner.launch(Unit) },
                                 modifier = framed
                             )
                         }

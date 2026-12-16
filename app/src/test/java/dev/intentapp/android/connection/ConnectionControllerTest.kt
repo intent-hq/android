@@ -280,6 +280,41 @@ class ConnectionControllerTest {
     }
 
     @Test
+    fun `intentd pair link with whitespace and node mode prepares normalized pending payload`() {
+        val repository = repository()
+        val transports = LinkedBlockingQueue<FakeTransport>()
+        val colonFingerprint = List(32) { "ab" }.joinToString(":")
+        controller(repository, transports).use { controller ->
+            controller.prepareLink(
+                "  intent://pair?v=1&host=100.114.49.28,fd00::1&port=5181" +
+                    "&fp=$colonFingerprint&token=secret&mode=node&tc=tco2FwExample\n"
+            )
+            await { controller.state.value.pending != null }
+            val pending = requireNotNull(controller.state.value.pending)
+            assertEquals(listOf("100.114.49.28", "fd00::1"), pending.hosts)
+            assertEquals(5181, pending.port)
+            assertEquals(List(32) { "AB" }.joinToString(":"), pending.certFingerprint)
+            assertEquals("tco2FwExample", pending.tcAddress)
+        }
+    }
+
+    @Test
+    fun `invalid and node invite qr links report clear redacted errors`() {
+        ConnectionController(repository()).use { controller ->
+            controller.prepareLink("intent://node?v=1&token=NODE_SECRET&host=10.0.0.2&port=5181")
+            await { controller.state.value.error != null }
+            assertNull(controller.state.value.pending)
+            assertEquals(NODE_INVITE_QR_ERROR, controller.state.value.error)
+            assertFalse(controller.state.value.error!!.contains("NODE_SECRET"))
+
+            controller.prepareLink("https://example.com/secret-token")
+            await { controller.state.value.error == INVALID_PAIRING_LINK_ERROR }
+            assertNull(controller.state.value.pending)
+            assertFalse(controller.state.value.error!!.contains("secret-token"))
+        }
+    }
+
+    @Test
     fun `manual pairing probes certificate immediately before showing confirmation`() {
         val repository = repository()
         var probes = 0

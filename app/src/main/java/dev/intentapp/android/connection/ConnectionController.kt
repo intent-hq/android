@@ -16,6 +16,13 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+internal const val INVALID_PAIRING_LINK_ERROR =
+    "This QR code isn\u2019t a valid Intent pairing link. " +
+        "Scan the code from Settings \u2192 Mobile or intentd pair."
+internal const val NODE_INVITE_QR_ERROR =
+    "That\u2019s a node invite code, not a mobile pairing code. " +
+        "Run intentd pair without --node."
+
 /** UI snapshots never expose a bearer token as a label or error. */
 data class ConnectionState(
     val connections: List<SavedConnection> = emptyList(),
@@ -70,7 +77,15 @@ class ConnectionController(
     }
 
     fun prepareLink(code: String) = submit {
-        prepare(requireNotNull(PairingPayload.parse(code)))
+        val trimmed = code.trim()
+        val payload = PairingPayload.parse(trimmed)
+        if (payload != null) {
+            prepare(payload)
+        } else if (trimmed.startsWith("intent://node", ignoreCase = true)) {
+            actionFailed(NODE_INVITE_QR_ERROR)
+        } else {
+            actionFailed(INVALID_PAIRING_LINK_ERROR)
+        }
     }
 
     fun prepareManual(input: ManualPairingInput) = submit {
