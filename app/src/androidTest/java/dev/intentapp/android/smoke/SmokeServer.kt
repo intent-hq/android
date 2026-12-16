@@ -31,6 +31,7 @@ internal class SmokeServer(
                 """{"subscriptionId":"smoke"}"""
             "workspace.list" ->
                 """{"workspaces":[{"id":"workspace","title":"Android smoke workspace"}]}"""
+            "repo.list", "github.repos.list" -> """{"repos":[]}"""
             "gitRoot.list" -> """{"gitRoots":[]}"""
             "file-tracking.getChanges" -> """{"changes":[],"truncated":false}"""
             "file.list" -> "[]"

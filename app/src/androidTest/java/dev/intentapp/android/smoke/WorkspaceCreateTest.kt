@@ -246,18 +246,19 @@ class WorkspaceCreateTest {
         screenshot("creation-agent-empty-light")
         compose.onNodeWithContentDescription("Initial prompt")
             .performTextInput("Fix the second page of the form.\nUse select menus.\nMatch iOS.")
-        compose.onNodeWithContentDescription("Model").performClick()
+        androidx.test.espresso.Espresso.closeSoftKeyboard()
+        compose.onNodeWithContentDescription("Model").performScrollTo().performClick()
         waitText("Model A")
         screenshot("creation-agent-menu-light")
-        compose.onNodeWithText("Model A").performClick()
+        compose.onAllNodesWithText("Model A").onLast().performClick()
         compose.runOnIdle { dark = true }
         compose.waitForIdle()
         screenshot("creation-agent-filled-dark")
-        compose.onNodeWithContentDescription("Specialist").performClick()
+        compose.onNodeWithContentDescription("Specialist").performScrollTo().performClick()
         waitText("Specialist B")
         screenshot("creation-agent-menu-dark")
         compose.onAllNodesWithText("Specialist B").onLast().performClick()
-        compose.onNodeWithText("intent-hq/android").performClick()
+        compose.onNodeWithText("intent-hq/android").performScrollTo().performClick()
         compose.waitUntil { workflow.draft.value.step == CreationStep.BRANCH }
     }
 
