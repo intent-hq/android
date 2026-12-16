@@ -22,6 +22,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import com.google.zxing.client.android.Intents
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
 import dev.intentapp.android.connection.ConnectionController
@@ -84,6 +85,10 @@ class MainActivity : ComponentActivity() {
                                             .setOrientationLocked(false)
                                             .setPrompt("Scan the Intent pairing code")
                                             .setBeepEnabled(false).setBarcodeImageEnabled(false)
+                                            .addExtra(
+                                                Intents.Scan.SCAN_TYPE,
+                                                Intents.Scan.MIXED_SCAN
+                                            )
                                     )
                                 },
                                 modifier = framed
