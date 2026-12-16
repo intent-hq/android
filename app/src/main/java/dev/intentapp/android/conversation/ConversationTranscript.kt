@@ -54,7 +54,8 @@ internal fun ConversationTranscript(
 ) {
     val list = rememberLazyListState()
     val grouping = remember { TranscriptRowGrouping() }
-    val rows = remember(state.messages) { grouping.rows(state.messages) }
+    val messages = remember(state.messages) { visibleTranscriptMessages(state.messages) }
+    val rows = remember(messages) { grouping.rows(messages) }
     val currentRows by rememberUpdatedState(rows)
     var policy by remember { mutableStateOf(TranscriptScrollPolicy()) }
     val currentState by rememberUpdatedState(state)
@@ -91,14 +92,14 @@ internal fun ConversationTranscript(
         }
     }
     var previousIds by remember { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(state.messages, state.isStreaming) {
-        val ids = state.messages.map { it.id }.toSet()
+    LaunchedEffect(messages, state.isStreaming) {
+        val ids = messages.map { it.id }.toSet()
         if (isDisjointReplacement(previousIds, ids)) {
             policy = policy.resume()
         }
         previousIds = ids
-        policy = policy.contentChanged(state.messages.lastOrNull())
-        if (policy.following && state.messages.isNotEmpty()) list.scrollToItem(0)
+        policy = policy.contentChanged(messages.lastOrNull())
+        if (policy.following && messages.isNotEmpty()) list.scrollToItem(0)
     }
     val refresh = rememberPullToRefreshState()
     // Downward overscroll at a page boundary means read older, never discard loaded history.
@@ -129,7 +130,7 @@ internal fun ConversationTranscript(
                         onHydrate,
                         onSuggestedPrompt,
                         suggestionsEnabled,
-                        state.showsSuggestions(row)
+                        row.showsSuggestions(messages.lastOrNull()?.id, state.isStreaming)
                     )
                 }
             }
@@ -194,5 +195,5 @@ private fun isDisjointReplacement(previous: Set<String>, current: Set<String>) =
 private fun ConversationState.showsEmptyTranscript(): Boolean =
     !isLoading && !isStreaming && messages.isEmpty()
 
-private fun ConversationState.showsSuggestions(row: TranscriptRow): Boolean =
-    !isStreaming && row.messages.last().id == messages.lastOrNull()?.id
+private fun TranscriptRow.showsSuggestions(latestId: String?, streaming: Boolean): Boolean =
+    !streaming && messages.last().id == latestId

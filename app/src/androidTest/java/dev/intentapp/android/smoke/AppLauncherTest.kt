@@ -9,7 +9,6 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -26,10 +25,9 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.intent.core.protocol.models.Workspace
-import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.navigation.LauncherActions
 import dev.intentapp.android.navigation.LocalLauncherActions
-import dev.intentapp.android.settings.Appearance
+import dev.intentapp.android.testing.IntentTestTheme
 import dev.intentapp.android.testing.createIntentComposeRule
 import dev.intentapp.android.workspaces.WorkspaceListScreen
 import dev.intentapp.android.workspaces.WorkspaceListState
@@ -43,19 +41,16 @@ class AppLauncherTest {
     @get:Rule val compose = createIntentComposeRule()
 
     @Test
-    fun launcherTilesNavigateCycleAppearanceAndKeepTheUnderlyingPage() {
+    fun launcherTilesNavigateAndKeepTheUnderlyingPage() {
+        var dark by mutableStateOf(false)
         var selected = ""
         var activityRoot: View? = null
         compose.setContent {
             val root = LocalView.current.rootView
             SideEffect { activityRoot = root }
-            var appearance by remember { mutableStateOf(Appearance.System) }
-            IntentTheme(darkTheme = appearance == Appearance.Dark) {
+            IntentTestTheme(darkTheme = dark) {
                 CompositionLocalProvider(
                     LocalLauncherActions provides LauncherActions(
-                        2,
-                        appearance,
-                        { appearance = Appearance.entries[(appearance.ordinal + 1) % 3] },
                         { selected = "connections" },
                         { selected = "settings" },
                         { selected = "create" },
@@ -72,30 +67,25 @@ class AppLauncherTest {
                 }
             }
         }
+        screenshot("workspace-split-controls")
         compose.onNodeWithContentDescription("Open app launcher").performClick()
         compose.onNodeWithContentDescription("Workspaces").assertDoesNotExist()
         screenshot("app-launcher")
-        tile("Chat With Assistant")
+        tile("Assistant")
         compose.runOnIdle { assertEquals("assistant", selected) }
         awaitLauncherClosed()
         compose.onNodeWithText("Alpha").assertIsDisplayed()
-        compose.onNodeWithContentDescription("Open app launcher").performClick()
-        tile("New Workspace")
+        compose.onNodeWithContentDescription("New workspace").performClick()
         compose.runOnIdle { assertEquals("create", selected) }
         awaitLauncherClosed()
         compose.onNodeWithText("Alpha").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        tile("Connections: 2 Devices")
+        tile("Connections")
         compose.runOnIdle { assertEquals("connections", selected) }
         awaitLauncherClosed()
+        compose.runOnIdle { dark = true }
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        tile("Appearance: System")
-        compose.onNodeWithContentDescription("Appearance: Light Mode").assertIsDisplayed()
-        tile("Appearance: Light Mode")
-        compose.onNodeWithContentDescription("Appearance: Dark Mode").assertIsDisplayed()
         screenshot("app-launcher-dark")
-        tile("Appearance: Dark Mode")
-        compose.onNodeWithContentDescription("Appearance: System").assertIsDisplayed()
         tile("Settings")
         compose.runOnIdle { assertEquals("settings", selected) }
         awaitLauncherClosed()
@@ -153,7 +143,7 @@ class AppLauncherTest {
     private fun screenshot(name: String) {
         compose.waitForIdle()
         val instrumentation = InstrumentationRegistry.getInstrumentation()
-        instrumentation.waitForIdleSync()
+        instrumentation.uiAutomation.waitForIdle(150, 5_000)
         val directory = InstrumentationRegistry.getArguments().getString("additionalTestOutputDir")
             ?.let { java.io.File(it) }
             ?: java.io.File(instrumentation.targetContext.cacheDir, "screenshots")

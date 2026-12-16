@@ -2,10 +2,6 @@ package dev.intentapp.android.smoke
 
 import android.os.Build
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.hapticfeedback.HapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -19,7 +15,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.intent.core.protocol.models.Workspace
 import dev.intentapp.android.navigation.LauncherActions
 import dev.intentapp.android.navigation.LocalLauncherActions
-import dev.intentapp.android.settings.Appearance
 import dev.intentapp.android.testing.IntentTestTheme
 import dev.intentapp.android.testing.createIntentComposeRule
 import dev.intentapp.android.workspaces.WorkspaceListScreen
@@ -65,17 +60,15 @@ class IntentLauncherTest {
     }
 
     @Test
-    fun appearanceStaysOpenAndSettingsRunsOnceAfterScrimDismissal() {
+    fun settingsRunsOnceAfterScrimDismissal() {
         var settings = 0
-        content { settings++ }
+        content(dark = true) { settings++ }
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithContentDescription("Appearance: Light Mode").performClick()
-        compose.onNodeWithContentDescription("Appearance: Dark Mode").assertIsDisplayed()
         screenshot("intent-dark-open")
         compose.onNodeWithContentDescription("Dismiss app launcher").performClick()
         compose.onNodeWithContentDescription("Open app launcher").assertIsDisplayed()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithTag("launcher.tiles").performScrollToIndex(2)
+        compose.onNodeWithTag("launcher.tiles").performScrollToIndex(1)
         compose.onNodeWithText("Settings").performClick()
         compose.onNodeWithContentDescription("Open app launcher").assertIsDisplayed()
         compose.runOnIdle { assertEquals(1, settings) }
@@ -111,7 +104,6 @@ class IntentLauncherTest {
         compose.onNodeWithText("Repo").performClick()
         compose.onNodeWithText("Status").performClick()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithContentDescription("Appearance: Light Mode").performClick()
         compose.onNodeWithContentDescription("Close app launcher").performClick()
         compose.onNodeWithContentDescription("Open app launcher").performClick()
         compose.onNodeWithContentDescription("Dismiss app launcher").performClick()
@@ -130,17 +122,18 @@ class IntentLauncherTest {
         }
     }
 
-    private fun content(haptics: HapticFeedback? = null, settings: () -> Unit = {}) {
+    private fun content(
+        dark: Boolean = false,
+        haptics: HapticFeedback? = null,
+        settings: () -> Unit = {
+        }
+    ) {
         compose.setContent {
-            var dark by remember { mutableStateOf(false) }
             IntentTestTheme(dark) {
                 val baseHaptics = LocalHapticFeedback.current
                 CompositionLocalProvider(
                     LocalHapticFeedback provides (haptics ?: baseHaptics),
                     LocalLauncherActions provides LauncherActions(
-                        1,
-                        if (dark) Appearance.Dark else Appearance.Light,
-                        { dark = !dark },
                         {},
                         settings
                     )

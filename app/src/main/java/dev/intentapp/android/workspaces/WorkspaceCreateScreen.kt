@@ -11,6 +11,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -18,6 +19,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.IntentScreen
@@ -93,7 +95,9 @@ fun WorkspaceCreateScreen(
             draft.submitted == null -> workflow.update(draft.back())
         }
     }
-    var next by remember { mutableStateOf<CreationNext?>(null) }
+    var next by remember(draft.step) { mutableStateOf<CreationNext?>(null) }
+    val scroll = androidx.compose.runtime.key(draft.step) { rememberScrollState() }
+    val search = remember(draft.step) { CreationSearch() }
     val repositoryStep = draft.step == CreationStep.REPOSITORY
     // iOS CreateWorkspaceView: a titled page per step over Close/Back and Next/Create controls.
     Surface(
@@ -103,12 +107,12 @@ fun WorkspaceCreateScreen(
     ) {
         Column(Modifier.fillMaxSize().imePadding()) {
             Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).intentPageInsets(),
+                Modifier.weight(1f).verticalScroll(scroll).intentPageInsets(),
                 verticalArrangement = Arrangement.spacedBy(CREATION_SECTION_SPACING)
             ) {
                 when (draft.step) {
-                    CreationStep.REPOSITORY -> CreationRepositories(workflow, !busy) { next = it }
-                    CreationStep.BRANCH -> CreationBranches(workflow, !busy) { next = it }
+                    CreationStep.REPOSITORY -> CreationRepositories(workflow, !busy, scroll, search)
+                    CreationStep.BRANCH -> CreationBranches(workflow, !busy, search) { next = it }
                     CreationStep.NEW_REPOSITORY -> CreationNewRepository(workflow, !busy) {
                         next = it
                     }
@@ -133,17 +137,21 @@ fun WorkspaceCreateScreen(
                 )
                 else -> CreationNext("Create", createReady, submit)
             }
-            CreationBottomBar(
-                back = if (repositoryStep || continuing) {
-                    CreationNext("Close", !busy, onClose)
-                } else {
-                    CreationNext("Back", !busy && draft.submitted == null) {
-                        workflow.update(draft.back())
-                    }
-                },
-                backIsClose = repositoryStep || continuing,
-                next = action
-            )
+            if (search.active) {
+                CreationSearchBar(search, repositoryStep)
+            } else {
+                CreationBottomBar(
+                    back = if (repositoryStep || continuing) {
+                        CreationNext("Close", !busy, onClose)
+                    } else {
+                        CreationNext("Back", !busy && draft.submitted == null) {
+                            workflow.update(draft.back())
+                        }
+                    },
+                    backIsClose = repositoryStep || continuing,
+                    next = action
+                )
+            }
         }
     }
     error?.let {
@@ -157,3 +165,27 @@ fun WorkspaceCreateScreen(
 }
 
 private val CREATION_SECTION_SPACING = 32.dp
+
+internal class CreationSearch {
+    var active by mutableStateOf(false)
+    var query by mutableStateOf("")
+
+    fun close() {
+        active = false
+        query = ""
+    }
+}
+
+@Composable
+private fun CreationSearchBar(search: CreationSearch, projects: Boolean) {
+    val focus = remember { FocusRequester() }
+    BackHandler { search.close() }
+    LaunchedEffect(focus) { focus.requestFocus() }
+    dev.intentapp.android.lists.SearchInput(
+        search.query,
+        { search.query = it },
+        if (projects) "Search repositories" else "Search branches",
+        search::close,
+        focus
+    )
+}

@@ -74,14 +74,7 @@ fun ConnectionRoot(
     val back = { utilities = utilities.dropLast(1) }
     val contentState = rememberSaveableStateHolder()
     BackHandler(utilities.isNotEmpty(), onBack = back)
-    val appearance by preferences.appearance.collectAsState()
     val launcher = dev.intentapp.android.navigation.LauncherActions(
-        state.connections.size,
-        appearance,
-        onAppearance = {
-            val modes = dev.intentapp.android.settings.Appearance.entries
-            preferences.setAppearance(modes[(appearance.ordinal + 1) % modes.size])
-        },
         onConnections = { utilities = utilities.openUtility("Connections") },
         onSettings = { utilities = utilities.openUtility("Settings") }
     )

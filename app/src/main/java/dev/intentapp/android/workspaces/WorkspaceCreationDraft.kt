@@ -43,8 +43,9 @@ data class WorkspaceDraft(
     val media: List<CreationMedia> = emptyList()
 ) {
     fun select(repository: CreationRepository): WorkspaceDraft = copy(
+        step = CreationStep.BRANCH,
         repository = repository,
-        baseRef = "",
+        baseRef = if (this.repository?.fullName == repository.fullName) baseRef else "",
         newRepository = false,
         repositoryPath = "",
         requestKey = UUID.randomUUID().toString()

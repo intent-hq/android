@@ -27,7 +27,7 @@ class NewAgentOptionsTest {
     }
 
     @Test
-    fun hostDefaultsAreOmittedAndStaleSelectionsCannotLeak() {
+    fun resolvesDefaultsAndStaleSelectionsCannotLeak() {
         val store = NewAgentOptionsStore(OptionsHost())
         val options = store.load()
         val draft = NewAgentDraft("worker", "Worker", "codex", "model", "high")
@@ -41,7 +41,7 @@ class NewAgentOptionsTest {
             model = "",
             reasoning = ""
         ).params("workspace", options, store.models("codex"))
-        assertFalse(default.containsKey("model"))
+        assertEquals(JsonPrimitive("model"), default["model"])
         assertFalse(default.containsKey("reasoningEffort"))
         val stale = draft.copy(
             provider = "unknown"
@@ -52,6 +52,38 @@ class NewAgentOptionsTest {
             reasoning = "max"
         ).params("workspace", options, store.models("codex"))
         assertFalse(invalidEffort.containsKey("reasoningEffort"))
+    }
+
+    @Test
+    fun providerProfilesKeepSavedOrderAndResolveDefaultsForTheSelectedAccount() {
+        val host = OptionsHost(withProfiles = true)
+        val options = NewAgentOptionsStore(host).load()
+        val codex = options.providers.filter { it.id.startsWith("codex") }
+        assertEquals(listOf("codex", "codex@work", "codex@backup"), codex.map { it.id })
+        assertEquals(
+            listOf("Codex · Personal", "Codex · Work", "Codex · Backup"),
+            codex.map {
+                it.name
+            }
+        )
+        assertFalse(codex.last().selectable)
+
+        val provider = "codex@work"
+        val draft = NewAgentDraft("worker", provider = provider)
+        val models = listOf(
+            AgentModelChoice("first", "First", provider),
+            AgentModelChoice("default-model", "Default model", provider, isDefault = true)
+        )
+        val pin = options.specialists.first().copy(
+            resolvedModel = "first",
+            resolvedProvider = provider
+        )
+        assertEquals(JsonPrimitive("default-model"), draft.params("w", options, models)["model"])
+        assertEquals(
+            JsonPrimitive("first"),
+            draft.params("w", options.copy(specialists = listOf(pin)), models)["model"]
+        )
+        assertFalse(draft.params("w", options, emptyList()).containsKey("model"))
     }
 
     @Test
@@ -101,7 +133,10 @@ class NewAgentOptionsTest {
     }
 }
 
-private class OptionsHost(private val failSettings: Boolean = false) : WorkspaceOperations {
+private class OptionsHost(
+    private val failSettings: Boolean = false,
+    private val withProfiles: Boolean = false
+) : WorkspaceOperations {
     var lastMethod = ""
     override fun request(method: String, params: JsonObject): JsonObject {
         lastMethod = method
@@ -113,19 +148,28 @@ private class OptionsHost(private val failSettings: Boolean = false) : Workspace
                     {"id":"hidden","name":"Hidden","hidden":true},
                     {"id":"internal","name":"Internal","role":"internal"},
                     {"id":"coordinator","name":"Coordinator","role":"orchestrator"}]}"""
-                "providers.catalog" ->
+                "providers.catalog" -> if (withProfiles) {
+                    """{"providers":[{"id":"codex","visible":true,"canBeDisabled":false,"supportsProfiles":true}],
+                    "defaultNames":{"codex":"Personal"},"profiles":[
+                    {"baseProviderId":"codex","providerRef":"codex@work","name":"Work"},
+                    {"baseProviderId":"codex","providerRef":"codex@backup","name":"Backup"}]}"""
+                } else {
                     """{"providers":[
                     {"id":"auggie","visible":true,"canBeDisabled":false},
                     {"id":"codex","visible":true,"canBeDisabled":true},
                     {"id":"unknown","visible":true,"canBeDisabled":false},
                     {"id":"disabled","visible":true,"canBeDisabled":true},
                     {"id":"hidden","visible":false,"canBeDisabled":false}]}"""
+                }
                 "settings.get" -> {
                     check(!failSettings)
                     """{"path":"providers.enabled","value":{"codex":true}}"""
                 }
-                "host.providerAuthStatus" ->
-                    """{"providers":[{"id":"auggie","authenticated":false},{"id":"codex","authenticated":true}]}"""
+                "host.providerAuthStatus" -> {
+                    assertEquals(JsonPrimitive(true), params["includeProfiles"])
+                    """{"providers":[{"id":"auggie","authenticated":false},{"id":"codex","authenticated":true},
+                       {"id":"codex@backup","authenticated":false}]}"""
+                }
                 "models.list" -> {
                     assertEquals(JsonPrimitive("codex"), params["providerId"])
                     """{"models":[{"id":"model","name":"Model","provider":"codex","effortLevels":["low","high","high",""]},

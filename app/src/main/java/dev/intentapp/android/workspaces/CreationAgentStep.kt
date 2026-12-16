@@ -28,6 +28,9 @@ import androidx.compose.ui.unit.dp
 import dev.intentapp.android.R
 import dev.intentapp.android.agents.AgentModelChoice
 import dev.intentapp.android.agents.NewAgentOptions
+import dev.intentapp.android.agents.creationDefaultLabel
+import dev.intentapp.android.agents.creationModel
+import dev.intentapp.android.agents.defaultModel
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.attachments.PhotoAttachments
 import dev.intentapp.android.attachments.PhotoPicker
@@ -54,7 +57,8 @@ internal fun CreationAgent(
     var modelsLoading by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var modelError by remember { mutableStateOf<String?>(null) }
-    LaunchedEffect(workflow, retry) {
+    val revision = providerRevision(workflow.options.operations)
+    LaunchedEffect(workflow, retry, revision) {
         loading = true
         error = null
         try {
@@ -76,7 +80,7 @@ internal fun CreationAgent(
             if (isActive) loading = false
         }
     }
-    LaunchedEffect(draft.provider, retry) {
+    LaunchedEffect(draft.provider, retry, revision) {
         models = emptyList()
         modelsLoading = true
         modelError = null
@@ -88,7 +92,9 @@ internal fun CreationAgent(
             val current = workflow.draft.value
             if (current.submitted == null && current.provider == provider) {
                 val model = models.firstOrNull { it.id == current.model }
-                val reasoning = current.reasoning.takeIf { it in model?.effortLevels.orEmpty() }
+                val reasoning = current.reasoning.takeIf {
+                    current.model.isBlank() || it in model?.effortLevels.orEmpty()
+                }
                 if (model?.id.orEmpty() != current.model ||
                     reasoning.orEmpty() != current.reasoning
                 ) {
@@ -132,11 +138,13 @@ internal fun CreationAgent(
             liveKeys = activeKeys
         }
     }
-    val efforts = models.firstOrNull { it.id == draft.model }?.effortLevels.orEmpty()
+    val providerModels = models.filter { it.provider == draft.provider }
+    val specialist = options?.specialists.orEmpty().firstOrNull { it.id == draft.specialist }
+    val default = providerModels.defaultModel(draft.provider, specialist)
+    val showDefault = default != null || providerModels.isEmpty()
+    val selectedModel = providerModels.creationModel(draft.provider, draft.model, specialist)
+    val efforts = selectedModel?.effortLevels.orEmpty()
     val providers = options?.providers.orEmpty()
-    val defaultModelLabel = options?.specialists.orEmpty()
-        .firstOrNull { it.id == draft.specialist }
-        ?.defaultLabel(draft.provider) ?: "Provider default"
     val saved = draft.media.filter { item -> newMedia.none { it.key == item.key } }
     Column {
         CreationPromptCard(draft.prompt, { workflow.update(draft.copy(prompt = it)) }, enabled) {
@@ -200,12 +208,19 @@ internal fun CreationAgent(
                 ) { if (it != draft.provider) workflow.selectAgent(it) }
                 CreationOptionField(
                     "Model",
-                    listOf(CreationMenuChoice("", defaultModelLabel)) +
-                        models.map { CreationMenuChoice(it.id, it.name) },
-                    draft.model,
+                    listOfNotNull(
+                        CreationMenuChoice("", default.creationDefaultLabel()).takeIf {
+                            showDefault
+                        }
+                    ) + providerModels.map { CreationMenuChoice(it.id, it.name) },
+                    if (showDefault) draft.model else selectedModel?.id.orEmpty(),
                     enabled && !modelsLoading
                 ) { id ->
-                    val levels = models.firstOrNull { it.id == id }?.effortLevels.orEmpty()
+                    val levels = providerModels.creationModel(
+                        draft.provider,
+                        id,
+                        specialist
+                    )?.effortLevels.orEmpty()
                     workflow.selectAgent(
                         draft.provider,
                         id,
@@ -239,7 +254,7 @@ internal fun CreationAgent(
         !loading &&
             !modelsLoading &&
             error == null &&
-            modelError == null &&
+            (modelError == null || draft.model.isBlank()) &&
             options?.providers.orEmpty().any { it.id == draft.provider && it.selectable }
     androidx.compose.runtime.SideEffect { onReady(enabled && ready && additions?.ready != false) }
 }

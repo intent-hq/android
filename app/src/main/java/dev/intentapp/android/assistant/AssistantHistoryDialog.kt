@@ -99,7 +99,7 @@ internal fun AssistantError(state: AssistantState, onRetry: () -> Unit) {
 }
 
 @Composable
-private fun AssistantHistoryRow(
+internal fun AssistantHistoryRow(
     thread: Agent,
     state: AssistantState,
     onSelect: (String) -> Unit,

@@ -5,7 +5,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -103,7 +102,7 @@ fun AgentListScreen(
         expanded = ArrayList(if (id in expanded) expanded - id else expanded + id)
     }
     val listState = rememberLazyListState()
-    Column(modifier) {
+    dev.intentapp.android.navigation.WorkspaceSection(modifier) {
         WorkspaceSectionAppBar("Agents")
         RefreshableList(state.isLoading, onRefresh) {
             if (state.isLoading && !state.hasAgents && !resources.visible) {
@@ -112,10 +111,7 @@ fun AgentListScreen(
                 LazyColumn(
                     Modifier.fillMaxSize(),
                     state = listState,
-                    contentPadding = PaddingValues(
-                        horizontal = IntentSpacing.page,
-                        vertical = IntentSpacing.medium
-                    ),
+                    contentPadding = dev.intentapp.android.navigation.sectionPadding,
                     verticalArrangement = Arrangement.spacedBy(AGENT_ROW_SPACING)
                 ) {
                     agentListFeedback(state, false, onRefresh, resources.visible)

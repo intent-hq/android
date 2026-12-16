@@ -7,7 +7,6 @@ import dev.intent.core.protocol.models.Agent
 import dev.intentapp.android.workspaces.CreationChoice
 import dev.intentapp.android.workspaces.CreationOptionsStore
 import dev.intentapp.android.workspaces.WorkspaceOperations
-import dev.intentapp.android.workspaces.providerDisplayName
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -56,18 +55,9 @@ class AgentModelSelection(
         loading = true
         error = null
         try {
-            val loaded =
-                withContext(Dispatchers.IO) { CreationOptionsStore(operations).loadProviders() }
-            // iOS keeps the agent's current provider selectable even if hidden from creation.
-            providers =
-                if (saved.provider ==
-                    null
-                ) {
-                    loaded
-                } else {
-                    loaded.filterNot { it.id == saved.provider } +
-                        CreationChoice(saved.provider!!, providerDisplayName(saved.provider!!))
-                }
+            providers = withContext(Dispatchers.IO) {
+                CreationOptionsStore(operations).loadProviders(saved.provider)
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
@@ -78,7 +68,7 @@ class AgentModelSelection(
     }
 
     fun selectProvider(id: String) {
-        if (id == provider) return
+        if (id == provider || providers.none { it.id == id && it.selectable }) return
         provider = id
         model = "default"
         reasoning = null

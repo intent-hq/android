@@ -1,8 +1,12 @@
 package dev.intentapp.android.assistant
 
 import dev.intent.core.protocol.models.ContentBlock
+import dev.intentapp.android.workspaces.CreationRepository
+import dev.intentapp.android.workspaces.WorkspaceDraft
+import java.net.URI
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -73,59 +77,112 @@ data class ActionProposal(
             creationPreview.text("githubUrl") ?: creationPreview.text("repoPath").orEmpty()
         }
 
-    @Suppress("CyclomaticComplexMethod", "NestedBlockDepth") // iOS request fallbacks.
-    fun creationRequest(title: String, prompt: String, key: String): JsonObject {
-        require(repository.isNotBlank()) {
+    val githubRepository: CreationRepository? get() {
+        val url = creationParams.text("githubUrl") ?: creationPreview.text("githubUrl")
+        val uri = url?.let { runCatching { URI(it) }.getOrNull() }
+        val parts = uri?.takeIf { it.host.equals("github.com", ignoreCase = true) }
+            ?.path.orEmpty().trim('/').split('/')
+        val owner = parts.firstOrNull()?.takeIf { parts.size >= 2 }
+            ?: creationParams.text("repositoryOwner")
+        val name = parts.getOrNull(1)?.removeSuffix(".git") ?: creationParams.text("repositoryName")
+        return if (owner.isNullOrBlank() || name.isNullOrBlank()) {
+            null
+        } else {
+            CreationRepository(owner, name)
+        }
+    }
+
+    fun initialDraft(): WorkspaceDraft {
+        val agent = creationParams["initialAgent"].objectValue()
+        return WorkspaceDraft(
+            title = creationTitle,
+            prompt = prompt,
+            baseRef = creationParams.text("baseRef").orEmpty(),
+            specialist = (
+                agent.text("specialist") ?: creationPreview.text("specialist")
+                    ?: creationParams.text("specialist")
+                ).orEmpty(),
+            provider = agent.text("provider").orEmpty(),
+            model = agent.text("model").orEmpty(),
+            reasoning = agent.text("reasoningEffort").orEmpty()
+        )
+    }
+
+    fun creationRequest(title: String, prompt: String, key: String): JsonObject =
+        creationRequest(initialDraft().copy(title = title, prompt = prompt), key)
+
+    fun creationRequest(draft: WorkspaceDraft, key: String): JsonObject {
+        require(repository.isNotBlank() || draft.repository != null) {
             "This proposal has no repository. Ask the agent to propose it again."
         }
         val params = creationParams.toMutableMap()
-        val sibling = creationPreview.text("mode") == "sibling"
-        if (!sibling) {
-            mapOf(
-                "githubUrl" to "githubUrl",
-                "repositoryPath" to "repoPath",
-                "clonePath" to "clonePath",
-                "isNewRepo" to "isNewRepo",
-                "scope" to "scope"
-            ).forEach { (target, source) ->
-                if (target !in params) creationPreview[source]?.let { params[target] = it }
-            }
+        applySource(params, draft)
+        params.setText("title", draft.title.trim())
+        if (params["idempotencyKey"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
+            params["idempotencyKey"] =
+                JsonPrimitive(key)
         }
+        params.remove("specialist")
+        params["initialAgent"] = editedAgent(draft)
+        return JsonObject(params)
+    }
+
+    private fun applySource(params: MutableMap<String, JsonElement>, draft: WorkspaceDraft) {
+        applySourceFallbacks(params)
         if (!params["githubUrl"]?.jsonPrimitive?.contentOrNull.isNullOrBlank() &&
             params["clonePath"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()
         ) {
             params.remove("repositoryPath")
         }
-        if (title.isBlank()) {
-            params.remove("title")
-        } else {
-            params["title"] =
-                JsonPrimitive(title.trim())
+        draft.repository?.takeUnless { it.fullName == githubRepository?.fullName }?.let {
+            listOf(
+                "repositoryPath",
+                "clonePath",
+                "repositoryOwner",
+                "repositoryName",
+                "isNewRepo",
+                "prNumber"
+            )
+                .forEach(params::remove)
+            params["githubUrl"] = JsonPrimitive("https://github.com/${it.fullName}")
         }
-        if (params["idempotencyKey"]?.jsonPrimitive?.contentOrNull.isNullOrBlank()) {
-            params["idempotencyKey"] =
-                JsonPrimitive(key)
+        params.setText("baseRef", draft.baseRef.trim())
+    }
+
+    private fun applySourceFallbacks(params: MutableMap<String, JsonElement>) {
+        if (creationPreview.text("mode") == "sibling") return
+        mapOf(
+            "githubUrl" to "githubUrl",
+            "repositoryPath" to "repoPath",
+            "clonePath" to "clonePath",
+            "isNewRepo" to "isNewRepo",
+            "scope" to "scope"
+        ).forEach { (target, source) ->
+            if (target !in params) creationPreview[source]?.let { params[target] = it }
         }
-        val agent = params["initialAgent"].objectValue().toMutableMap()
+    }
+
+    private fun editedAgent(draft: WorkspaceDraft): JsonObject {
+        val agent = creationParams["initialAgent"].objectValue().toMutableMap()
         agent.remove("agentId")
-        if (prompt.isBlank()) {
-            agent.remove("prompt")
-        } else {
-            agent["prompt"] =
-                JsonPrimitive(prompt.trim())
-        }
-        val specialist =
-            agent["specialist"] ?: creationPreview["specialist"] ?: params["specialist"]
-        specialist?.let { agent["specialist"] = it }
+        agent.setText("prompt", draft.prompt.trim())
+        val specialist = draft.specialist
+        if (specialist != initialDraft().specialist) agent.remove("name")
+        agent.setText("specialist", specialist)
+        val model = draft.model.takeIf { draft.provider.isNotBlank() }.orEmpty()
+        agent.setText("provider", draft.provider)
+        agent.setText("model", model)
+        agent.setText("reasoningEffort", draft.reasoning.takeIf { model.isNotBlank() }.orEmpty())
         agent.putIfAbsent("name", JsonPrimitive("Agent"))
         agent.putIfAbsent("agentType", JsonPrimitive("workspace"))
         agent["metadata"] = buildJsonObject {
-            agent["metadata"].objectValue().forEach { (key, value) -> put(key, value) }
+            agent["metadata"].objectValue().forEach { (key, value) ->
+                if (key != "specialist") put(key, value)
+            }
             put("isInitialAgent", true)
-            specialist?.let { put("specialist", it) }
+            if (specialist.isNotBlank()) put("specialist", specialist)
         }
-        params["initialAgent"] = JsonObject(agent)
-        return JsonObject(params)
+        return JsonObject(agent)
     }
 
     companion object {
@@ -147,4 +204,8 @@ data class ActionProposal(
             }.getOrNull()
         }
     }
+}
+
+private fun MutableMap<String, JsonElement>.setText(key: String, value: String) {
+    if (value.isBlank()) remove(key) else put(key, JsonPrimitive(value))
 }

@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -56,7 +55,9 @@ fun GitScreen(
     val sections = GitSections(hiddenSections) { id ->
         hiddenSections = if (id in hiddenSections) hiddenSections - id else hiddenSections + id
     }
-    Column(Modifier.fillMaxSize().background(IntentScreen.canvas)) {
+    dev.intentapp.android.navigation.WorkspaceSection(
+        Modifier.fillMaxSize().background(IntentScreen.canvas)
+    ) {
         WorkspaceSectionAppBar("Changes")
         RefreshableList(state.loading, onRefresh) {
             if (state.loading && state.commits.isEmpty() && state.status.files.isEmpty()) {
@@ -64,10 +65,7 @@ fun GitScreen(
             } else {
                 LazyColumn(
                     Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(
-                        horizontal = IntentSpacing.page,
-                        vertical = IntentSpacing.medium
-                    )
+                    contentPadding = dev.intentapp.android.navigation.sectionPadding
                 ) {
                     item(key = "git.repo") {
                         GitRepositoryPicker(state, navigation.onRoot)

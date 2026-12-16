@@ -56,8 +56,15 @@ internal fun ConversationMessage.isToolActivity(): Boolean =
         contentBlocks.isNotEmpty() &&
         contentBlocks.all { it.isToolActivity() }
 
-private fun activityLabel(message: ConversationMessage): String? =
-    if (message.isToolActivity()) "Tool activity" else ConversationNoise.label(message)
+private fun activityLabel(message: ConversationMessage): String? = if (message.isToolActivity()) {
+    "Tool activity"
+} else if (message.turnFailureText() !=
+    null
+) {
+    null
+} else {
+    ConversationNoise.label(message)
+}
 
 internal fun ContentBlock.mediaReference(): MediaReference = MediaReference(
     fileName ?: if (type == "image") "Image" else "Attachment",

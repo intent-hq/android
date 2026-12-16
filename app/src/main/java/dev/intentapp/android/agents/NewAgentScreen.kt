@@ -34,6 +34,7 @@ import dev.intentapp.android.design.IntentTextButton as TextButton
 import dev.intentapp.android.design.intentPageInsets
 import dev.intentapp.android.navigation.CompactAppBar
 import dev.intentapp.android.navigation.LocalChromeActions
+import dev.intentapp.android.workspaces.providerRevision
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -189,7 +190,8 @@ private fun canContinue(form: NewAgentForm): Boolean = !form.busy &&
 @Suppress("TooGenericExceptionCaught") // Show recovery guidance for failed host reads.
 @Composable
 private fun LoadNewAgentOptions(store: NewAgentOptionsStore, form: NewAgentForm) {
-    LaunchedEffect(store, form.retry) {
+    val revision = providerRevision(store.operations)
+    LaunchedEffect(store, form.retry, revision) {
         form.loading = true
         form.options = null
         form.models = emptyList()
@@ -205,7 +207,11 @@ private fun LoadNewAgentOptions(store: NewAgentOptionsStore, form: NewAgentForm)
                 options.providers.firstOrNull { it.id == form.draft.provider && it.selectable }
                     ?: options.defaultProvider
             form.draft =
-                form.draft.copy(provider = provider?.id.orEmpty(), model = "", reasoning = "")
+                if (provider?.id == form.draft.provider) {
+                    form.draft
+                } else {
+                    form.draft.copy(provider = provider?.id.orEmpty(), model = "", reasoning = "")
+                }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -215,7 +221,7 @@ private fun LoadNewAgentOptions(store: NewAgentOptionsStore, form: NewAgentForm)
             form.loading = false
         }
     }
-    LaunchedEffect(store, form.draft.provider, form.options, form.modelRetry) {
+    LaunchedEffect(store, form.draft.provider, form.options, form.modelRetry, revision) {
         form.models = emptyList()
         form.modelError = null
         val provider = form.draft.provider
@@ -223,6 +229,9 @@ private fun LoadNewAgentOptions(store: NewAgentOptionsStore, form: NewAgentForm)
         form.loadingModels = true
         try {
             form.models = withContext(Dispatchers.IO) { store.models(provider) }
+            if (form.draft.model.isNotEmpty() && form.models.none { it.id == form.draft.model }) {
+                form.draft = form.draft.copy(model = "", reasoning = "")
+            }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (_: Exception) {
@@ -299,24 +308,29 @@ private fun ProviderStep(form: NewAgentForm) {
 @Composable
 private fun ModelStep(form: NewAgentForm) {
     val specialist = form.options?.specialists?.firstOrNull { it.id == form.draft.specialist }
+    val default = form.models.defaultModel(form.draft.provider, specialist)
+    val selected = form.models.creationModel(form.draft.provider, form.draft.model, specialist)
     AgentFormSection("Model") {
         when {
             form.loadingModels -> LoadingRow("Loading models…")
             form.models.isEmpty() && form.modelError == null ->
                 AgentCardMessage("The host default model will be used.")
             else -> {
-                AgentCreationChoice(
-                    label = specialist?.defaultLabel(form.draft.provider) ?: "Provider default",
-                    selected = form.draft.model.isEmpty(),
-                    enabled = !form.busy,
-                    showsDivider = form.models.isNotEmpty()
-                ) {
-                    form.draft = form.draft.copy(model = "", reasoning = "")
+                if (default != null || form.models.isEmpty()) {
+                    AgentCreationChoice(
+                        label = default.creationDefaultLabel(),
+                        selected = form.draft.model.isEmpty(),
+                        enabled = !form.busy,
+                        showsDivider = form.models.isNotEmpty()
+                    ) {
+                        form.draft = form.draft.copy(model = "", reasoning = "")
+                    }
                 }
                 form.models.forEachIndexed { index, model ->
                     AgentCreationChoice(
                         label = model.name,
-                        selected = model.id == form.draft.model,
+                        selected =
+                        model.id == if (default == null) selected?.id else form.draft.model,
                         enabled = !form.busy,
                         showsDivider = index < form.models.lastIndex
                     ) {
@@ -334,7 +348,7 @@ private fun ModelStep(form: NewAgentForm) {
             }
         }
     }
-    val levels = form.models.firstOrNull { it.id == form.draft.model }?.effortLevels.orEmpty()
+    val levels = selected?.effortLevels.orEmpty()
     if (levels.isNotEmpty() && !form.loadingModels) {
         val options = listOf("") + levels
         AgentFormSection("Reasoning") {

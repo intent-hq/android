@@ -55,9 +55,16 @@ fun WorkspaceBrowsersRoute(
     session: RpcSession,
     connectionId: String,
     workspaceId: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onCreateHandled: (() -> Unit)? = null
 ) {
     WorkspaceBrowsersHost(session, connectionId, workspaceId) { browsers ->
+        LaunchedEffect(onCreateHandled != null) {
+            if (onCreateHandled != null) {
+                browsers.new()
+                onCreateHandled()
+            }
+        }
         WorkspaceBrowsersScreen(
             browsers.state,
             onBack,

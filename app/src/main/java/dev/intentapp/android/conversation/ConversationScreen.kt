@@ -206,7 +206,9 @@ internal fun TranscriptMessage(
 ) {
     val message = row.messages.first()
     val activity = message.isToolActivity()
-    val notice = remember(message) { ConversationNoise.label(message) }
+    val notice = remember(message) {
+        message.turnFailureLabel() ?: ConversationNoise.label(message)
+    }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(row.id) {
         mutableStateOf(false)
     }
@@ -288,21 +290,7 @@ private fun TranscriptMessageContents(
                     }
                 }
             }
-            sections.forEach { section ->
-                androidx.compose.runtime.key(section.id) {
-                    androidx.compose.runtime.CompositionLocalProvider(
-                        dev.intentapp.android.assistant.LocalProposalMessage provides message.id
-                    ) {
-                        TranscriptSectionContent(
-                            section,
-                            section == sections.last(),
-                            hydrating
-                        ) { block ->
-                            block.id?.let { onHydrate(message.id, it) }
-                        }
-                    }
-                }
-            }
+            TranscriptSections(message, sections, hydrating, onHydrate)
             if (showSuggestions && !promptSent && presentation.prompts.isNotEmpty()) {
                 val focusManager = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current

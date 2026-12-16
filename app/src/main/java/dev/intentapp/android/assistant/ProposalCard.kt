@@ -5,27 +5,32 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import dev.intentapp.android.R
 import dev.intentapp.android.design.IntentButton as Button
 import dev.intentapp.android.design.IntentTextButton as TextButton
+import dev.intentapp.android.workspaces.CreationIconAction
+import dev.intentapp.android.workspaces.WorkspaceDraft
+import kotlinx.serialization.json.Json
 
 val LocalProposalStore = staticCompositionLocalOf<ProposalStore?> { null }
 val LocalProposalMessage = staticCompositionLocalOf { "" }
@@ -38,8 +43,9 @@ fun ProposalCard(proposal: ActionProposal) {
     val message = LocalProposalMessage.current
     val state = store?.state?.collectAsState()?.value ?: ProposalState()
     var selection by remember(proposal.id, message) { mutableStateOf(proposal.initialSelection) }
-    var title by rememberSaveable(proposal.id, message) { mutableStateOf(proposal.creationTitle) }
-    var prompt by rememberSaveable(proposal.id, message) { mutableStateOf(proposal.prompt) }
+    var draft by rememberSaveable(proposal.id, message, stateSaver = proposalDraftSaver) {
+        mutableStateOf(proposal.initialDraft())
+    }
     var dismiss by remember { mutableStateOf(false) }
     val receipt = store?.key(proposal, message).orEmpty()
     val pending = state.pending[proposal.id] == message
@@ -69,26 +75,10 @@ fun ProposalCard(proposal: ActionProposal) {
                     }
                 }
             }
-            if (proposal.creation && pending) {
-                Text("Repository: ${proposal.repository}")
-                OutlinedTextField(
-                    title,
-                    {
-                        title = it
-                    },
-                    label = { Text("Workspace title") },
-                    enabled =
-                    !attempted && !state.busy
-                )
-                OutlinedTextField(
-                    prompt,
-                    {
-                        prompt = it
-                    },
-                    label = { Text("Instructions") },
-                    enabled =
-                    !attempted && !state.busy
-                )
+            if (proposal.creation && pending && store != null) {
+                ProposalCreationFields(proposal, store, draft, !attempted && !state.busy) {
+                    draft = it
+                }
             }
             state.error?.let {
                 Text(it, color = MaterialTheme.colorScheme.error)
@@ -107,25 +97,45 @@ fun ProposalCard(proposal: ActionProposal) {
                     }
                 )
                 pending -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    TextButton(onClick = {
-                        dismiss = true
-                    }, enabled = !state.busy && !attempted) { Text("Dismiss") }
+                    if (proposal.creation) {
+                        CreationIconAction(
+                            R.drawable.intent_close,
+                            "Dismiss",
+                            !state.busy && !attempted
+                        ) {
+                            dismiss = true
+                        }
+                    } else {
+                        TextButton(onClick = {
+                            dismiss = true
+                        }, enabled = !state.busy && !attempted) { Text("Dismiss") }
+                    }
                     if (proposal.method != null || proposal.creation) {
                         Button(
-                            onClick = { store?.apply(proposal, message, selection, title, prompt) },
+                            onClick = { store?.apply(proposal, message, selection, draft) },
                             enabled =
                             !state.busy &&
-                                (if (proposal.creation) state.canCreate else selection.isNotEmpty())
+                                (
+                                    if (proposal.creation) {
+                                        state.canCreate &&
+                                            (
+                                                draft.repository != null ||
+                                                    proposal.repository.isNotBlank()
+                                                )
+                                    } else {
+                                        selection.isNotEmpty()
+                                    }
+                                    )
                         ) {
-                            Text(
-                                if (state.busy) {
-                                    "Applying…"
-                                } else if (attempted) {
-                                    "Retry"
-                                } else {
-                                    "Apply"
-                                }
-                            )
+                            when {
+                                state.busy && proposal.creation -> CircularProgressIndicator(
+                                    Modifier.size(16.dp)
+                                )
+                                state.busy -> Text("Applying…")
+                                attempted -> Text("Retry")
+                                proposal.creation -> Text("+ Create")
+                                else -> Text("Apply")
+                            }
                         }
                     }
                 }
@@ -152,3 +162,8 @@ fun ProposalCard(proposal: ActionProposal) {
         )
     }
 }
+
+private val proposalDraftSaver = Saver<WorkspaceDraft, String>(
+    save = { Json.encodeToString(WorkspaceDraft.serializer(), it) },
+    restore = { Json.decodeFromString(WorkspaceDraft.serializer(), it) }
+)

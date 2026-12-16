@@ -15,6 +15,7 @@ import kotlinx.serialization.json.put
 /** Blocking operations are called only on the feature's worker executor. Mutations never retry. */
 interface WorkspaceOperations {
     fun request(method: String, params: JsonObject = JsonObject(emptyMap())): JsonObject
+    fun providerChanges(changed: () -> Unit): Closeable = Closeable {}
     fun events(workspaceId: String, receive: (JsonObject) -> Unit): Closeable
 }
 
@@ -25,6 +26,42 @@ class RpcWorkspaceOperations(private val session: RpcSession) : WorkspaceOperati
         OPERATION_TIMEOUT
     ).get(OPERATION_TIMEOUT + RESPONSE_MARGIN, TimeUnit.MILLISECONDS) as? JsonObject
         ?: error("Invalid host response")
+
+    override fun providerChanges(changed: () -> Unit): Closeable = session.subscribe(
+        SubscriptionSpec(
+            "events.subscribe",
+            buildJsonObject {
+                put(
+                    "eventTypes",
+                    JsonArray(
+                        listOf(
+                            JsonPrimitive("providers:profiles-changed"),
+                            JsonPrimitive("settings:changed")
+                        )
+                    )
+                )
+            },
+            notificationMethod = "events.event"
+        ),
+        onMessage = { payload ->
+            val event = payload["event"] as? JsonObject ?: payload
+            val data = event["data"] as? JsonObject
+            val change = data?.get("change") as? JsonPrimitive
+            val paths = (data?.get("changes") as? JsonArray).orEmpty().mapNotNull {
+                ((it as? JsonObject)?.get("path") as? JsonPrimitive)?.contentOrNull
+            }
+            when ((event["type"] as? JsonPrimitive)?.contentOrNull) {
+                "providers:profiles-changed" -> if (change?.contentOrNull !in
+                    activationChanges
+                ) {
+                    changed()
+                }
+                "settings:changed" -> if (paths.any { it.startsWith("providers.") }) changed()
+                else -> Unit
+            }
+            Unit
+        }
+    )
 
     @Suppress("TooGenericExceptionCaught") // Close the subscription on any admission failure.
     override fun events(workspaceId: String, receive: (JsonObject) -> Unit): Closeable {
@@ -61,3 +98,5 @@ internal fun JsonObject.rows(key: String): List<JsonObject> =
 private const val OPERATION_TIMEOUT = 120_000L
 
 private const val RESPONSE_MARGIN = 1000
+
+private val activationChanges = setOf("activation", "default-activation")

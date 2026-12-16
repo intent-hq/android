@@ -4,6 +4,8 @@ import android.graphics.Bitmap
 import androidx.activity.OnBackPressedDispatcher
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
@@ -18,6 +20,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextReplacement
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import dev.intent.core.protocol.JsonRpcMessage
@@ -52,6 +56,31 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class AssistantTest {
     @get:Rule val compose = createIntentComposeRule()
+
+    @Test fun assistantIndexOpensNewAndExistingChats() {
+        withSession { session, _ ->
+            AssistantStore({ method, params -> session.request(method, params) }).use { store ->
+                compose.setContent {
+                    dev.intentapp.android.testing.IntentTestTheme(true) {
+                        CompositionLocalProvider(
+                            dev.intentapp.android.navigation.LocalLauncherActions provides
+                                dev.intentapp.android.navigation.LauncherActions({}, {})
+                        ) {
+                            AssistantScreen(store, {}) { Text("Conversation $it") }
+                        }
+                    }
+                }
+                waitText("No Assistant conversations yet.")
+                compose.onNodeWithContentDescription("New conversation").performClick()
+                waitText("Conversation thread-1")
+                compose.onNodeWithContentDescription("Back").performClick()
+                waitText("Assistant 1")
+                screenshot("assistant-index")
+                compose.onNodeWithText("Assistant 1").performClick()
+                waitText("Conversation thread-1")
+            }
+        }
+    }
 
     @Test fun newThreadHistorySelectionAndConfirmedDelete() {
         withSession { session, server ->
@@ -197,34 +226,75 @@ class AssistantTest {
         }
     }
 
-    private fun withProposal(test: (AssistantServer) -> Unit) = withSession { session, server ->
-        ProposalStore({ method, params ->
-            session.request(method, params)
-        }, "__chief__", "thread").use { store ->
-            val proposal =
-                ActionProposal(
-                    "bulk-op",
-                    obj("""{"operation":"workspace.bulkArchive","ids":["workspace"]}"""),
-                    obj(
-                        """{"title":"Archive completed work","summary":"Archive the finished workspace.","bulkItems":[{"id":"workspace","title":"Completed project"}]}"""
-                    ),
-                    "proposal"
-                )
-            compose.setContent {
-                IntentTheme(darkTheme = true) {
-                    Surface(Modifier.fillMaxSize()) {
-                        CompositionLocalProvider(
-                            LocalProposalStore provides store,
-                            LocalProposalMessage provides "message"
-                        ) {
-                            androidx.compose.foundation.layout.Column { ProposalCard(proposal) }
+    @Test fun workspaceProposalSubmitsEditedTitleBranchAndModel() {
+        val proposal = ActionProposal(
+            "workspace-create",
+            obj(
+                """
+                {"operation":"workspace.create","params":{"githubUrl":"https://github.com/acme/repo",
+                "title":"Original","baseRef":"main","initialAgent":{"prompt":"Investigate",
+                "provider":"codex","model":"example","reasoningEffort":"high"}}}
+                """.trimIndent()
+            ),
+            obj("""{"title":"Create workspace"}"""),
+            "proposal"
+        )
+        withProposal(proposal) { server ->
+            waitText("+ Create", unique = false)
+            compose.onNodeWithText("Original").performTextReplacement("Edited")
+            compose.onNodeWithText("https://github.com/acme/repo").performClick()
+            compose.onNodeWithContentDescription("Branch").performClick()
+            waitText("develop")
+            compose.onNodeWithText("develop").performClick()
+            compose.onNodeWithText("Done").performClick()
+            compose.onNodeWithContentDescription("Model").performScrollTo().performClick()
+            compose.onNodeWithText("Provider default").performClick()
+            screenshot("assistant-editable-proposal")
+            compose.onNodeWithText("+ Create").performScrollTo().performClick()
+            compose.waitUntil(10_000) { server.outcome == "applied" }
+            val params = requireNotNull(server.createdWorkspace)
+            assertEquals("Edited", params["title"]?.jsonPrimitive?.content)
+            assertEquals("develop", params["baseRef"]?.jsonPrimitive?.content)
+            val agent = params["initialAgent"] as JsonObject
+            assertEquals("codex", agent["provider"]?.jsonPrimitive?.content)
+            assertFalse(agent.containsKey("model"))
+            assertFalse(agent.containsKey("reasoningEffort"))
+        }
+    }
+
+    private fun withProposal(creation: ActionProposal? = null, test: (AssistantServer) -> Unit) =
+        withSession { session, server ->
+            ProposalStore({ method, params ->
+                session.request(method, params)
+            }, "__chief__", "thread").use { store ->
+                val proposal =
+                    creation ?: ActionProposal(
+                        "bulk-op",
+                        obj("""{"operation":"workspace.bulkArchive","ids":["workspace"]}"""),
+                        obj(
+                            """{"title":"Archive completed work","summary":"Archive the finished workspace.","bulkItems":[{"id":"workspace","title":"Completed project"}]}"""
+                        ),
+                        "proposal"
+                    )
+                compose.setContent {
+                    IntentTheme(darkTheme = true) {
+                        Surface(Modifier.fillMaxSize()) {
+                            CompositionLocalProvider(
+                                LocalProposalStore provides store,
+                                LocalProposalMessage provides "message"
+                            ) {
+                                androidx.compose.foundation.layout.Column(
+                                    Modifier.verticalScroll(rememberScrollState())
+                                ) {
+                                    ProposalCard(proposal)
+                                }
+                            }
                         }
                     }
                 }
+                test(server)
             }
-            test(server)
         }
-    }
 
     private fun withSession(test: (RpcSession, AssistantServer) -> Unit) {
         val server = AssistantServer()
@@ -272,6 +342,8 @@ private class AssistantServer {
     private var count = 0
 
     @Volatile var archiveWorkspace: String? = null
+
+    @Volatile var createdWorkspace: JsonObject? = null
     private var leaseCount = 0
     fun transport(listener: WssTransport.Listener): SessionTransport = object : SessionTransport {
         override fun connect() = listener.onOpen()
@@ -303,6 +375,20 @@ private class AssistantServer {
                 } else {
                     """{"agent":{"id":"thread-1","name":"Assistant","metadata":{"proposalResolutions":{"proposal":"$outcome"}}}}"""
                 }
+                "workspace.create" -> {
+                    createdWorkspace = params
+                    """{"workspace":{"id":"created"}}"""
+                }
+                "specialist.list" -> """{"specialists":[]}"""
+                "providers.catalog" ->
+                    """{"providers":[{"id":"codex","visible":true,"canBeDisabled":false}]}"""
+                "settings.get" -> """{"path":"providers.enabled","value":null}"""
+                "host.providerAuthStatus" -> """{"providers":[]}"""
+                "models.list" ->
+                    """{"models":[{"id":"example","provider":"codex","effortLevels":["high"]}]}"""
+                "github.repos.list", "repo.list" -> """{"repos":[]}"""
+                "github.repos.get" -> """{"repo":{"defaultBranch":"main"}}"""
+                "github.branches.list" -> """{"branches":["main","develop"]}"""
                 "workspace.archive" -> {
                     archiveWorkspace = params?.get("workspaceId")?.jsonPrimitive?.content
                     """{"success":true}"""

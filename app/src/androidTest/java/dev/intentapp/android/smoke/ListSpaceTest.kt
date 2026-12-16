@@ -20,7 +20,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import dev.intent.core.protocol.models.Workspace
 import dev.intentapp.android.navigation.LauncherActions
 import dev.intentapp.android.navigation.LocalLauncherActions
-import dev.intentapp.android.settings.Appearance
 import dev.intentapp.android.testing.IntentTestTheme
 import dev.intentapp.android.testing.createIntentComposeRule
 import dev.intentapp.android.workspaces.WorkspaceListScreen
@@ -39,7 +38,7 @@ class ListSpaceTest {
         compose.setContent {
             IntentTestTheme {
                 CompositionLocalProvider(
-                    LocalLauncherActions provides LauncherActions(1, Appearance.Dark, {}, {}, {})
+                    LocalLauncherActions provides LauncherActions({}, {}, {})
                 ) {
                     WorkspaceListScreen(
                         WorkspaceListState(
@@ -76,9 +75,9 @@ class ListSpaceTest {
         assertAboveButton("Workspace 20", "Open app launcher")
         screenshot("workspace-button-clearance")
         compose.onNodeWithContentDescription("Open app launcher").performClick()
-        compose.onNodeWithContentDescription("Connections: 1 Device").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Connections").assertIsDisplayed()
         screenshot("workspace-intent-launcher")
-        compose.onNodeWithTag("launcher.tiles").performScrollToIndex(2)
+        compose.onNodeWithTag("launcher.tiles").performScrollToIndex(1)
         compose.onNodeWithText("Settings").assertIsDisplayed()
         compose.onNodeWithContentDescription("Close app launcher").performClick()
         compose.onNodeWithText("Workspace 20").assertIsDisplayed()
