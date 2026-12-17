@@ -616,16 +616,17 @@ class ConnectionControllerTest {
     @Test
     fun `client hello sends prettyHostname when available and omits when blank`() {
         val saved = SavedConnection("dev-1", payload())
-        var namedTransport: FakeTransport? = null
+        val namedTransports = LinkedBlockingQueue<FakeTransport>()
         val namedSession = createConnectionSession(
             saved,
             onState = {},
             deviceName = { " Clement's Pixel 9 " },
-            transport = { listener -> FakeTransport(listener).also { namedTransport = it } }
+            transport = { listener -> FakeTransport(listener).also(namedTransports::add) }
         )
         namedSession.connect()
         try {
-            val hello = namedTransport!!.requests.poll(2, TimeUnit.SECONDS)!!
+            val transport = namedTransports.poll(2, TimeUnit.SECONDS)!!
+            val hello = transport.requests.poll(2, TimeUnit.SECONDS)!!
             assertEquals("client.hello", hello.method)
             assertEquals(
                 JsonPrimitive("Clement's Pixel 9"),
@@ -635,16 +636,17 @@ class ConnectionControllerTest {
             namedSession.close()
         }
 
-        var unnamedTransport: FakeTransport? = null
+        val unnamedTransports = LinkedBlockingQueue<FakeTransport>()
         val unnamedSession = createConnectionSession(
             saved,
             onState = {},
             deviceName = { "   " },
-            transport = { listener -> FakeTransport(listener).also { unnamedTransport = it } }
+            transport = { listener -> FakeTransport(listener).also(unnamedTransports::add) }
         )
         unnamedSession.connect()
         try {
-            val hello = unnamedTransport!!.requests.poll(2, TimeUnit.SECONDS)!!
+            val transport = unnamedTransports.poll(2, TimeUnit.SECONDS)!!
+            val hello = transport.requests.poll(2, TimeUnit.SECONDS)!!
             assertEquals("client.hello", hello.method)
             assertFalse("prettyHostname" in (hello.params as JsonObject))
         } finally {

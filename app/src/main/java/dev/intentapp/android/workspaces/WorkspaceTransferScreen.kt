@@ -56,6 +56,7 @@ import dev.intentapp.android.R
 import dev.intentapp.android.connection.SavedConnection
 import dev.intentapp.android.connection.createConnectionSession
 import dev.intentapp.android.connection.displayName
+import dev.intentapp.android.connection.readAndroidDeviceName
 import dev.intentapp.android.design.IntentButton
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentSpacing
@@ -82,13 +83,16 @@ fun WorkspaceTransferScreen(
     onDone: () -> Unit = {},
     workspaceTitle: String = workspaceId,
     sourceState: SessionState = SessionState.DISCONNECTED,
-    createTarget: (
-        SavedConnection,
-        (SessionState) -> Unit
-    ) -> RpcSession = { connection, observer ->
-        createConnectionSession(connection, observer)
-    }
+    createTarget: ((SavedConnection, (SessionState) -> Unit) -> RpcSession)? = null
 ) {
+    val appContext = LocalContext.current.applicationContext
+    val targetFactory = createTarget ?: { connection, observer ->
+        createConnectionSession(
+            connection,
+            observer,
+            deviceName = { readAndroidDeviceName(appContext) }
+        )
+    }
     val operations = remember(source) { RpcWorkspaceOperations(source) }
     val ready = sourceState == SessionState.READY
     var plan by remember(source, workspaceId) { mutableStateOf<TransferPlan?>(null) }
@@ -268,7 +272,7 @@ fun WorkspaceTransferScreen(
                                         destination,
                                         archive,
                                         attempt,
-                                        createTarget
+                                        targetFactory
                                     )
                                 }
                             }
