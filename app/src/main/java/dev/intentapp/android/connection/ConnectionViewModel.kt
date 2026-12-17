@@ -7,7 +7,10 @@ import androidx.lifecycle.AndroidViewModel
 
 /** Retains credentials and the session across activity recreation without storing tokens in bundles. */
 class ConnectionViewModel(application: Application) : AndroidViewModel(application) {
-    val controller = ConnectionController(SavedConnections.open(application))
+    val controller = ConnectionController(
+        SavedConnections.open(application),
+        deviceName = { readAndroidDeviceName(application) }
+    )
     private val connectivity = application.getSystemService(ConnectivityManager::class.java)
 
     // Like iOS path monitoring: a new or lost default network ends any retry wait.

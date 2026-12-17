@@ -592,6 +592,66 @@ class ConnectionControllerTest {
         server.reply(request, JsonObject(mapOf("id" to JsonPrimitive(principal))))
     }
 
+    @Test
+    fun `android device name prefers configured name over manufacturer and model`() {
+        assertEquals(
+            "Clement's Pixel",
+            resolveAndroidDeviceName(" Clement's Pixel ", "Google", "Pixel 9")
+        )
+        assertEquals(
+            "Google Pixel 9",
+            resolveAndroidDeviceName("   ", "Google", "Pixel 9")
+        )
+        assertEquals(
+            "Google Pixel 9",
+            resolveAndroidDeviceName(null, "Google", "Google Pixel 9")
+        )
+        assertEquals(
+            "Pixel 9",
+            resolveAndroidDeviceName(null, null, "Pixel 9")
+        )
+        assertNull(resolveAndroidDeviceName(null, "Google", "  "))
+    }
+
+    @Test
+    fun `client hello sends prettyHostname when available and omits when blank`() {
+        val saved = SavedConnection("dev-1", payload())
+        var namedTransport: FakeTransport? = null
+        val namedSession = createConnectionSession(
+            saved,
+            onState = {},
+            deviceName = { " Clement's Pixel 9 " },
+            transport = { listener -> FakeTransport(listener).also { namedTransport = it } }
+        )
+        namedSession.connect()
+        try {
+            val hello = namedTransport!!.requests.poll(2, TimeUnit.SECONDS)!!
+            assertEquals("client.hello", hello.method)
+            assertEquals(
+                JsonPrimitive("Clement's Pixel 9"),
+                (hello.params as JsonObject)["prettyHostname"]
+            )
+        } finally {
+            namedSession.close()
+        }
+
+        var unnamedTransport: FakeTransport? = null
+        val unnamedSession = createConnectionSession(
+            saved,
+            onState = {},
+            deviceName = { "   " },
+            transport = { listener -> FakeTransport(listener).also { unnamedTransport = it } }
+        )
+        unnamedSession.connect()
+        try {
+            val hello = unnamedTransport!!.requests.poll(2, TimeUnit.SECONDS)!!
+            assertEquals("client.hello", hello.method)
+            assertFalse("prettyHostname" in (hello.params as JsonObject))
+        } finally {
+            unnamedSession.close()
+        }
+    }
+
     private fun await(condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(3)
         while (!condition() && System.nanoTime() < deadline) Thread.sleep(5)
