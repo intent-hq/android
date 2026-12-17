@@ -1,5 +1,8 @@
 package dev.intentapp.android.connection
 
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import dev.intent.core.protocol.CertificateFingerprint
 import dev.intent.core.protocol.WssTransport
 import dev.intent.core.protocol.browser.pinnedTunnelTransport
@@ -15,6 +18,35 @@ import java.security.MessageDigest
 import java.util.concurrent.atomic.AtomicReference
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
+
+internal fun resolveAndroidDeviceName(
+    configuredName: String?,
+    manufacturer: String?,
+    model: String?
+): String? {
+    val configured = configuredName?.trim()?.takeIf { it.isNotEmpty() }
+    val cleanModel = model?.trim()?.takeIf { it.isNotEmpty() }
+    val cleanManufacturer = manufacturer?.trim()?.takeIf { it.isNotEmpty() }
+    return when {
+        configured != null -> configured
+        cleanModel == null -> null
+        cleanManufacturer != null &&
+            !cleanModel.startsWith(cleanManufacturer, ignoreCase = true) ->
+            "$cleanManufacturer $cleanModel"
+        else -> cleanModel
+    }
+}
+
+internal fun readAndroidDeviceName(context: Context? = null): String? {
+    val configured = context?.contentResolver?.let { resolver ->
+        try {
+            Settings.Global.getString(resolver, Settings.Global.DEVICE_NAME)
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+    return resolveAndroidDeviceName(configured, Build.MANUFACTURER, Build.MODEL)
+}
 
 internal fun connectionEndpoint(host: String, port: Int): String = URI(
     "wss",
@@ -43,9 +75,11 @@ fun createConnectionSession(
     latestPayload: () -> PairingPayload = { connection.payload },
     tunnels: TunnelClientFactory = Tailcat,
     onRoute: (ConnectionPath) -> Unit = {},
+    deviceName: () -> String? = { readAndroidDeviceName() },
     transport: ((WssTransport.Listener) -> SessionTransport)? = null
 ): RpcSession {
     val active = AtomicReference<HostRacingTransport>()
+    val prettyHostname = deviceName()?.trim()?.takeIf { it.isNotEmpty() }
     return RpcSession(
         transport ?: { listener ->
             val routes = latestPayload().copy(
@@ -60,6 +94,9 @@ fun createConnectionSession(
             put("clientId", "android-${connection.id}")
             put("name", "Intent Android")
             put("deviceKind", "phone")
+            if (prettyHostname != null) {
+                put("prettyHostname", prettyHostname)
+            }
         },
         onState = onState,
         verifyPrincipal = true,

@@ -56,7 +56,8 @@ class ConnectionController(
     private val probe: (
         String,
         Int
-    ) -> String = { host, port -> CertificateFingerprint.probe(host, port) }
+    ) -> String = { host, port -> CertificateFingerprint.probe(host, port) },
+    private val deviceName: () -> String? = { readAndroidDeviceName() }
 ) : Closeable {
     private val executor = Executors.newSingleThreadExecutor()
     private val closed = AtomicBoolean()
@@ -184,7 +185,8 @@ class ConnectionController(
                     ?: connection.payload
             },
             tunnels = tunnels,
-            onRoute = { path -> submit { if (ticket == generation) selectedPath = path } }
+            onRoute = { path -> submit { if (ticket == generation) selectedPath = path } },
+            deviceName = deviceName
         )
         current?.connect()
     }
