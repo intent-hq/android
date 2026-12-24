@@ -1,10 +1,14 @@
 package dev.intentapp.android.connection
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -49,7 +53,7 @@ import kotlinx.coroutines.delay
 /**
  * After a new pairing, the splash plays one full cycle. If the first session is still not
  * admitted, it fades to the current connection step with Retry and a way back to Connections.
- * Launch and saved-connection switches keep the splash.
+ * Launch and saved-connection switches keep the splash, with a way back once they run long.
  */
 @Composable
 internal fun ConnectingScreen(
@@ -59,14 +63,36 @@ internal fun ConnectingScreen(
     modifier: Modifier = Modifier
 ) {
     var slow by rememberSaveable(state.activeId) { mutableStateOf(false) }
-    BackHandler(state.newPairing, onBack = onBack)
+    val stuck = rememberStuck(state)
+    BackHandler(state.newPairing || stuck, onBack = onBack)
     Crossfade(slow, modifier, animationSpec = tween(FADE_MILLIS), label = "connecting") {
         if (it) {
             SlowConnection(state, onRetry, onBack)
         } else {
-            LaunchSplash(Modifier.fillMaxSize(), onFirstCycle = { slow = state.newPairing })
+            Box {
+                LaunchSplash(Modifier.fillMaxSize(), onFirstCycle = { slow = state.newPairing })
+                ConnectingBack(stuck && !state.newPairing, onBack)
+            }
         }
     }
+}
+
+@Composable
+internal fun ConnectingBack(visible: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier) {
+    AnimatedVisibility(visible, modifier, enter = fadeIn(), exit = fadeOut()) {
+        CompactAppBar("", onBack = onBack)
+    }
+}
+
+/** True once a connection attempt has run long enough to need a way out. */
+@Composable
+internal fun rememberStuck(state: ConnectionState): Boolean {
+    var stuck by remember(state.connectingSince) { mutableStateOf(false) }
+    LaunchedEffect(state.connectingSince) {
+        delay(STUCK_MILLIS)
+        stuck = true
+    }
+    return stuck && state.connecting
 }
 
 @Composable
@@ -195,6 +221,7 @@ private fun currentLabel(state: ConnectionState): String = when (connectStep(sta
     ConnectStep.Open -> "Opening workspaces…"
 }
 
+private const val STUCK_MILLIS = 3_000L
 private const val FADE_MILLIS = 400
 private const val TICK_MILLIS = 1_000L
 private const val SECONDS_PER_MINUTE = 60

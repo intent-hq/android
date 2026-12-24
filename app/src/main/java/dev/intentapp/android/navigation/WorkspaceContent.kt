@@ -63,6 +63,14 @@ fun WorkspaceContent(
             section = WorkspaceDestination.Conversations
         }
     }
+    val linkedNote = LocalLinkedNote.current?.takeIf { it.workspaceId == workspaceId }
+    var openedNote by rememberSaveable(session, workspaceId) { mutableStateOf(0L) }
+    LaunchedEffect(linkedNote) {
+        if (linkedNote != null && linkedNote.selection != openedNote) {
+            openedNote = linkedNote.selection
+            destination = WorkspaceDestination.Note(linkedNote.noteId)
+        }
+    }
     var createAgent by remember(session, workspaceId) { mutableStateOf(false) }
     var createBrowser by remember(session, workspaceId) { mutableStateOf(false) }
     var createTerminal by remember(session, workspaceId) { mutableStateOf(false) }

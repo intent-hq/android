@@ -1,5 +1,6 @@
 package dev.intentapp.android.navigation
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -19,6 +20,7 @@ import dev.intent.core.protocol.attachments.RpcAttachmentClient
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.aboveNavigationBar
+import dev.intentapp.android.assistant.ASSISTANT_WORKSPACE
 import dev.intentapp.android.assistant.AssistantRoute
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.cache.OfflineCache
@@ -28,6 +30,8 @@ import dev.intentapp.android.git.LocalWorkspaceRepository
 import dev.intentapp.android.git.repositoryLabel
 import dev.intentapp.android.history.LocalHistoryAgent
 import dev.intentapp.android.history.LocalHistoryNavigation
+import dev.intentapp.android.markdown.IntentAppLink
+import dev.intentapp.android.markdown.LocalOpenAppLink
 import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
@@ -41,6 +45,7 @@ import dev.intentapp.android.workspaces.WorkspaceActionDialog
 import dev.intentapp.android.workspaces.WorkspaceActionStore
 import dev.intentapp.android.workspaces.WorkspaceCreateScreen
 import dev.intentapp.android.workspaces.WorkspaceListRoute
+import dev.intentapp.android.workspaces.WorkspaceListState
 import dev.intentapp.android.workspaces.WorkspaceStore
 import dev.intentapp.android.workspaces.WorkspaceTransferScreen
 
@@ -131,7 +136,47 @@ fun IntentNavigation(
     val assistantOwner by authority.owner.collectAsState()
     LaunchedEffect(authority, connectionReady) { authority.setConnected(connectionReady) }
     DisposableEffect(authority) { onDispose { authority.close() } }
+    var assistantThread by rememberSaveable(session) { mutableStateOf<String?>(null) }
+    var linkedNote by remember(session) { mutableStateOf<LinkedNote?>(null) }
     val selected = selectedWorkspace
+    val openAgent = { workspaceId: String, agentId: String ->
+        historySelection += 1
+        historyAgent = agentId
+        openRecent = false
+        selectedWorkspace = workspaceId
+        assistant = false
+        creating = false
+        transferring = false
+    }
+    val openLink = { link: IntentAppLink ->
+        val current = if (assistant) ASSISTANT_WORKSPACE else selected
+        when (val target = linkTarget(link, current, assistantOwner, workspaceState)) {
+            null -> Toast.makeText(
+                context,
+                "This link is not available.",
+                Toast.LENGTH_SHORT
+            ).show()
+            is IntentAppLink.Agent -> if (target.workspaceId == ASSISTANT_WORKSPACE) {
+                assistantThread = target.agentId
+                assistant = true
+            } else {
+                openAgent(target.workspaceId.orEmpty(), target.agentId)
+            }
+            is IntentAppLink.Note -> {
+                linkedNote = LinkedNote(target.workspaceId, target.noteId, System.nanoTime())
+                historyAgent = null
+                openRecent = false
+                selectedWorkspace = target.workspaceId
+                assistant = false
+            }
+            is IntentAppLink.Workspace -> {
+                historyAgent = null
+                openRecent = false
+                selectedWorkspace = target.id
+                assistant = false
+            }
+        }
+    }
     val back = {
         if (!operationBusy) {
             when {
@@ -171,15 +216,9 @@ fun IntentNavigation(
     }.orEmpty()
     WorkspaceActionDialog(lifecycleState, lifecycle)
     CompositionLocalProvider(
-        LocalOpenWorkspaceAgent provides { workspaceId, agentId ->
-            historySelection += 1
-            historyAgent = agentId
-            openRecent = false
-            selectedWorkspace = workspaceId
-            assistant = false
-            creating = false
-            transferring = false
-        },
+        LocalOpenWorkspaceAgent provides openAgent,
+        LocalOpenAppLink provides openLink,
+        LocalLinkedNote provides linkedNote,
         dev.intentapp.android.assistant.LocalOpenProposalWorkspace provides { id ->
             selectedWorkspace = id
             assistant = false
@@ -208,16 +247,20 @@ fun IntentNavigation(
         val listShown = !assistant && !creating && selected == null
         Column(if (listShown) modifier else modifier.aboveNavigationBar()) {
             when {
-                assistant -> AssistantRoute(session, connectionScope, {
-                    assistant =
-                        false
-                }) {
+                assistant -> AssistantRoute(
+                    session,
+                    connectionScope,
+                    { assistant = false },
+                    openThread = assistantThread,
+                    onThreadOpened = { assistantThread = null }
+                ) {
                     selectedWorkspace = it
                     assistant = false
                     store.refresh()
                 }
                 creating -> {
                     WorkspaceCreateScreen(creation, onBusy = { operationBusy = it }, onCreated = {
+                        creation.repositories.clear()
                         selectedWorkspace = it
                         creating = false
                     }, photos = creationPhotos, onClose = back)
@@ -263,4 +306,25 @@ fun IntentNavigation(
             }
         }
     }
+}
+
+/** Resolves a link against the open workspace, or null when its target cannot be opened. */
+private fun linkTarget(
+    link: IntentAppLink,
+    current: String?,
+    assistantOwner: Boolean,
+    workspaces: WorkspaceListState
+): IntentAppLink? {
+    val workspaceId = when (link) {
+        is IntentAppLink.Agent -> link.workspaceId ?: current
+        is IntentAppLink.Note -> link.workspaceId
+        is IntentAppLink.Workspace -> link.id
+    } ?: return null
+    val available = if (workspaceId == ASSISTANT_WORKSPACE) {
+        assistantOwner && link is IntentAppLink.Agent
+    } else {
+        workspaces.isLoading || workspaces.workspaces.any { it.id == workspaceId }
+    }
+    if (!available) return null
+    return if (link is IntentAppLink.Agent) link.copy(workspaceId = workspaceId) else link
 }

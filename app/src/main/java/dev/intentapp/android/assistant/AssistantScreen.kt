@@ -43,6 +43,8 @@ import dev.intentapp.android.navigation.LocalChromeActions
 fun AssistantScreen(
     store: AssistantStore,
     onBack: () -> Unit,
+    openThread: String? = null,
+    onThreadOpened: () -> Unit = {},
     conversation: @Composable (String) -> Unit
 ) {
     val state by store.state.collectAsState()
@@ -54,6 +56,13 @@ fun AssistantScreen(
     BackHandler(launcher != null && inChat) { inChat = false }
     BackHandler(history) { history = false }
     LaunchedEffect(store) { store.refresh() }
+    LaunchedEffect(openThread, state.loaded, state.loading) {
+        if (openThread != null && state.loaded && !state.loading) {
+            if (store.select(openThread)) inChat = true
+            history = false
+            onThreadOpened()
+        }
+    }
     if (!inChat && launcher != null) {
         AssistantIndex(
             store,

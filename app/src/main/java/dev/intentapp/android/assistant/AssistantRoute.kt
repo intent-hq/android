@@ -5,9 +5,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
 import dev.intent.core.protocol.session.RpcSession
@@ -27,6 +31,10 @@ import dev.intentapp.android.conversation.RpcConversationCommands
 import dev.intentapp.android.conversation.RpcConversationSession
 import dev.intentapp.android.conversation.markConversationSeen
 import dev.intentapp.android.conversation.scheduleSeen
+import dev.intentapp.android.markdown.LocalMarkdownNoteLink
+import dev.intentapp.android.navigation.LocalChromeBack
+import dev.intentapp.android.notes.NoteReaderRoute
+import dev.intentapp.android.notes.SessionNoteSource
 import java.io.File
 
 @Composable
@@ -34,6 +42,8 @@ fun AssistantRoute(
     session: RpcSession,
     connectionScope: String,
     onBack: () -> Unit,
+    openThread: String? = null,
+    onThreadOpened: () -> Unit = {},
     onWorkspace: (String) -> Unit
 ) {
     val store =
@@ -69,7 +79,7 @@ fun AssistantRoute(
         }
         onDispose { lease?.close() }
     }
-    AssistantScreen(store, onBack) { id ->
+    AssistantScreen(store, onBack, openThread, onThreadOpened) { id ->
         CompositionLocalProvider(
             LocalConversationAgent provides state.threads.firstOrNull { it.id == id }
         ) {
@@ -148,11 +158,31 @@ private fun AssistantConversation(
             proposals.close()
         }
     }
+    var linkedNote by rememberSaveable(session, agentId) { mutableStateOf<String?>(null) }
     CompositionLocalProvider(
         LocalAttachmentMedia provides media,
         LocalProposalStore provides proposals,
-        LocalOpenProposalWorkspace provides onWorkspace
+        LocalOpenProposalWorkspace provides onWorkspace,
+        LocalMarkdownNoteLink provides { linkedNote = it }
     ) {
         ConversationRoute(conversation, sends, photos = photos, draft = draft, seen = seen)
+        linkedNote?.let { noteId ->
+            AssistantNote(session, noteId, { linkedNote = it }) { linkedNote = null }
+        }
+    }
+}
+
+@Composable
+private fun AssistantNote(
+    session: RpcSession,
+    noteId: String,
+    onNote: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val source = remember(session) { SessionNoteSource(session) }
+    Dialog(onClose, DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalChromeBack provides onClose) {
+            NoteReaderRoute(source, ASSISTANT_WORKSPACE, noteId, onNoteSelected = onNote)
+        }
     }
 }

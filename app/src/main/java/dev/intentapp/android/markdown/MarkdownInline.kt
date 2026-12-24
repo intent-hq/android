@@ -104,6 +104,7 @@ fun MarkdownInline(node: Node, style: TextStyle = MaterialTheme.typography.bodyL
 private fun MarkdownTextRuns(runs: List<MarkdownRun>, style: TextStyle) {
     val uriHandler = LocalUriHandler.current
     val onNote = LocalMarkdownNoteLink.current
+    val onAppLink = LocalOpenAppLink.current
     val onBrowser = LocalWorkspaceBrowserLink.current
     val linkStyle = TextLinkStyles(
         SpanStyle(
@@ -122,12 +123,14 @@ private fun MarkdownTextRuns(runs: List<MarkdownRun>, style: TextStyle) {
             ) {
                 val url = run.url
                 val note = url?.let(::markdownNoteId)
-                val canOpenNote = note != null && onNote != null
-                if (url != null && (isMarkdownWebLink(url) || canOpenNote)) {
+                val appLink = url?.takeIf { onAppLink != null }?.let(IntentAppLink::parse)
+                val internal = appLink != null || (note != null && onNote != null)
+                if (url != null && (internal || isMarkdownWebLink(url))) {
                     withLink(
                         LinkAnnotation.Clickable(url, linkStyle) {
                             when {
                                 note != null -> onNote?.invoke(note)
+                                appLink != null -> onAppLink?.invoke(appLink)
                                 PreviewUrl.isHostLocal(url) -> onBrowser?.invoke(url)
                                 else -> runCatching { uriHandler.openUri(url) }
                             }
