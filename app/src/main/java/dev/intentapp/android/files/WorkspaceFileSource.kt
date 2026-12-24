@@ -20,13 +20,14 @@ internal const val TEXT_MAX_BYTES = 5 * 1024 * 1024
 internal const val IMAGE_MAX_BYTES = 32 * 1024 * 1024
 internal const val IMAGE_MAX_EDGE = 2048
 
-enum class WorkspacePreviewKind { TEXT, IMAGE, PDF, VIDEO, HTML, UNSUPPORTED }
+enum class WorkspacePreviewKind { TEXT, IMAGE, PDF, VIDEO, HTML, DOCUMENT, UNSUPPORTED }
 
 internal const val DOCUMENT_MAX_BYTES = 200 * 1024 * 1024
 
 internal fun previewByteLimit(kind: WorkspacePreviewKind): Int = when (kind) {
     WorkspacePreviewKind.TEXT, WorkspacePreviewKind.HTML -> TEXT_MAX_BYTES
-    WorkspacePreviewKind.PDF, WorkspacePreviewKind.VIDEO -> DOCUMENT_MAX_BYTES
+    WorkspacePreviewKind.PDF, WorkspacePreviewKind.VIDEO, WorkspacePreviewKind.DOCUMENT ->
+        DOCUMENT_MAX_BYTES
     else -> IMAGE_MAX_BYTES
 }
 
@@ -36,11 +37,26 @@ fun workspacePreviewKind(path: String): WorkspacePreviewKind =
         "pdf" -> WorkspacePreviewKind.PDF
         "html", "htm" -> WorkspacePreviewKind.HTML
         "mp4", "webm", "mov", "m4v" -> WorkspacePreviewKind.VIDEO
+        in officeMimeTypes -> WorkspacePreviewKind.DOCUMENT
         "zip", "gz", "tar",
         "woff", "woff2", "ttf", "exe", "so", "aar" ->
             WorkspacePreviewKind.UNSUPPORTED
         else -> WorkspacePreviewKind.TEXT
     }
+
+private const val OPEN_XML = "application/vnd.openxmlformats-officedocument"
+
+internal val officeMimeTypes = mapOf(
+    "doc" to "application/msword",
+    "docx" to "$OPEN_XML.wordprocessingml.document",
+    "xls" to "application/vnd.ms-excel",
+    "xlsx" to "$OPEN_XML.spreadsheetml.sheet",
+    "ppt" to "application/vnd.ms-powerpoint",
+    "pptx" to "$OPEN_XML.presentationml.presentation",
+    "key" to "application/vnd.apple.keynote",
+    "numbers" to "application/vnd.apple.numbers",
+    "pages" to "application/vnd.apple.pages"
+)
 
 fun interface WorkspaceFileRpc {
     fun request(method: String, params: JsonObject): CompletableFuture<JsonElement>
