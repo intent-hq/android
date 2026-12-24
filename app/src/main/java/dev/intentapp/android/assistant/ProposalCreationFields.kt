@@ -78,7 +78,8 @@ private fun ProposalSourceDialog(
         text = {
             Column {
                 val choices =
-                    listOfNotNull(original, selected) + repositories?.getOrNull().orEmpty()
+                    listOfNotNull(original, selected) +
+                        repositories?.getOrNull().orEmpty().mapNotNull { it.github }
                 CreationOptionField(
                     "Repository",
                     listOf(

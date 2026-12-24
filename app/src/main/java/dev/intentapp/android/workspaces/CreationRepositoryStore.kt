@@ -7,6 +7,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
@@ -46,42 +47,30 @@ class CreationRepositoryStore(private val operations: WorkspaceOperations) {
     }
 
     private fun fetch(query: String): List<CreationRepository> {
-        val recent = if (query.isBlank()) {
-            runCatching { operations.request("repo.list").rows("repos") }.getOrDefault(emptyList())
-        } else {
-            emptyList()
+        val prefix = query.trim()
+        val recent = runCatching { operations.request("repo.list").rows("repos") }
+            .getOrDefault(emptyList())
+            .mapNotNull(::recentRepository)
+            .filter { prefix.isEmpty() || (it.isLocal && it.matches(prefix)) }
+        val remote = runCatching {
+            operations.request(
+                if (prefix.isEmpty()) "github.repos.list" else "github.repos.search",
+                buildJsonObject {
+                    put("limit", REPOSITORY_PAGE_SIZE)
+                    if (prefix.isNotEmpty()) put("query", repositoryQuery(query))
+                }
+            ).rows("repos").mapNotNull(::githubRepository)
         }
-        val result = operations.request(
-            if (query.isBlank()) "github.repos.list" else "github.repos.search",
-            buildJsonObject {
-                put("limit", REPOSITORY_PAGE_SIZE)
-                if (query.isNotBlank()) put("query", repositoryQuery(query))
-            }
-        ).rows("repos")
-        return (
-            recent.map {
-                it to true
-            } + result.map { it to false }
-            ).mapNotNull { (row, isRecent) ->
-            val owner = (row["owner"] as? JsonPrimitive)?.contentOrNull
-            val name = (row["name"] as? JsonPrimitive)?.contentOrNull
-            if (owner.isNullOrBlank() || name.isNullOrBlank()) {
-                null
-            } else {
-                CreationRepository(
-                    owner,
-                    name,
-                    (row["defaultBranch"] as? JsonPrimitive)?.contentOrNull.orEmpty(),
-                    recent = isRecent
-                )
-            }
-        }.distinctBy { it.fullName }
+        // Repositories on the host stay usable without GitHub sign-in.
+        val rows = if (recent.isEmpty()) remote.getOrThrow() else remote.getOrDefault(emptyList())
+        return (recent + rows).distinctBy { it.fullName }
     }
 
     fun branches(repository: CreationRepository, query: String): List<String> =
         branchChoices(repository, query).branches
 
     fun branchChoices(repository: CreationRepository, query: String): CreationBranchChoices {
+        if (repository.isLocal) return localBranchChoices(repository.path, query.trim())
         val params = buildJsonObject {
             put("owner", repository.owner)
             put("repo", repository.name)
@@ -107,6 +96,27 @@ class CreationRepositoryStore(private val operations: WorkspaceOperations) {
         return CreationBranchChoices(choices, default)
     }
 
+    private fun localBranchChoices(path: String, query: String): CreationBranchChoices {
+        val result = operations.request(
+            "git.getBranches",
+            buildJsonObject {
+                put("repoPath", path)
+                put("includeRemote", false)
+            }
+        )
+        val branches = (result["branches"] as? JsonArray).orEmpty().mapNotNull {
+            (it as? JsonPrimitive)?.contentOrNull
+        }
+        val named =
+            listOfNotNull(result.optional("defaultBranch"), result.optional("currentBranch"))
+        val default = named.firstOrNull { it in branches }
+        val ordered = (listOfNotNull(default) + branches).distinct()
+        return CreationBranchChoices(
+            ordered.filter { it.contains(query, ignoreCase = true) },
+            default.orEmpty()
+        )
+    }
+
     fun checkDestination(path: String) {
         val result = operations.request(
             "host.directoryStatus",
@@ -119,6 +129,31 @@ class CreationRepositoryStore(private val operations: WorkspaceOperations) {
         }
     }
 }
+
+private fun recentRepository(row: JsonObject): CreationRepository? {
+    val path = row.optional("path") ?: return githubRepository(row)?.copy(recent = true)
+    val normalized = path.replace('\\', '/')
+    // Checkouts that Intent manages are not the user's own folders.
+    if ("/.clones/" in normalized || "/.repo-cache/" in normalized) return null
+    val name = row.optional("name") ?: normalized.trimEnd('/').substringAfterLast('/')
+    if (name.isBlank()) return null
+    return CreationRepository(
+        row.optional("owner").orEmpty(),
+        name,
+        row.optional("defaultBranch").orEmpty(),
+        recent = true,
+        path = path
+    )
+}
+
+private fun githubRepository(row: JsonObject): CreationRepository? {
+    val owner = row.optional("owner") ?: return null
+    val name = row.optional("name") ?: return null
+    return CreationRepository(owner, name, row.optional("defaultBranch").orEmpty())
+}
+
+private fun JsonObject.optional(key: String): String? =
+    (get(key) as? JsonPrimitive)?.contentOrNull?.trim()?.ifEmpty { null }
 
 internal fun repositoryQuery(query: String): String {
     val value = query.trim()

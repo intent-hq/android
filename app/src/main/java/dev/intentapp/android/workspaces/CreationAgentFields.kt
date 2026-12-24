@@ -98,7 +98,7 @@ internal fun CreationSourceCard(
     val name = if (draft.newRepository) {
         draft.repositoryName.ifBlank { draft.repositoryPath }
     } else {
-        draft.repository?.fullName.orEmpty()
+        draft.repository?.let { if (it.isLocal) it.name else it.fullName }.orEmpty()
     }
     val branch = draft.baseRef.ifBlank { draft.repository?.defaultBranch.orEmpty() }
     CreationSourceCard(name, branch, draft.newRepository, enabled, modifier, onEdit)
