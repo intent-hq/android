@@ -446,7 +446,7 @@ class RpcSession(
         val seq = value.takeUnless { it.isString }?.longOrNull ?: return false
         if (seq < 0 || seq <= entry.sequence) return false
         val kind = params.string("kind")
-        if (kind !in setOf("snapshot", "delta", "history")) return false
+        if (kind !in setOf("snapshot", "delta", "history", "timeline_delta")) return false
         if (kind != "snapshot" && (seq != entry.sequence + 1 || entry.sequence < 0)) {
             unsubscribe(entry)
             entry.sequence = -1

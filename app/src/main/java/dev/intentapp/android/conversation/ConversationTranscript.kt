@@ -36,8 +36,16 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.intent.core.protocol.models.CondensedItem
 import dev.intentapp.android.attachments.LocalMediaGallery
 import kotlinx.coroutines.launch
+
+/** One list row: a grouped item when the daemon condenses history, else plain messages. */
+private class TranscriptEntry(
+    val id: String,
+    val row: TranscriptRow? = null,
+    val item: CondensedItem? = null
+)
 
 /** Reverse layout anchors the latest row at the bottom, including rows taller than the viewport. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,12 +58,24 @@ internal fun ConversationTranscript(
     onRefresh: () -> Unit,
     modifier: Modifier = Modifier,
     onSuggestedPrompt: (String) -> Boolean = { false },
-    suggestionsEnabled: Boolean = true
+    suggestionsEnabled: Boolean = true,
+    condensedActions: CondensedActions = CondensedActions()
 ) {
     val list = rememberLazyListState()
     val grouping = remember { TranscriptRowGrouping() }
     val messages = remember(state.messages) { visibleTranscriptMessages(state.messages) }
-    val rows = remember(messages) { grouping.rows(messages) }
+    val items = state.condensed?.items
+    val rows = remember(messages, items) {
+        state.condensed?.visibleItems?.map { TranscriptEntry(it.rowKey(), item = it) }
+            ?.distinctBy { it.id }
+            ?: grouping.rows(messages).map { TranscriptEntry(it.id, it) }
+    }
+    val newest = if (items == null) messages.lastOrNull() else rows.lastOrNull()?.item
+    val latestId = if (items == null) {
+        messages.lastOrNull()?.id
+    } else {
+        rows.lastOrNull()?.item?.allMessages()?.lastOrNull()?.id
+    }
     val currentRows by rememberUpdatedState(rows)
     var policy by remember { mutableStateOf(TranscriptScrollPolicy()) }
     val currentState by rememberUpdatedState(state)
@@ -92,14 +112,14 @@ internal fun ConversationTranscript(
         }
     }
     var previousIds by remember { mutableStateOf(emptySet<String>()) }
-    LaunchedEffect(messages, state.isStreaming) {
-        val ids = messages.map { it.id }.toSet()
+    LaunchedEffect(rows, state.isStreaming) {
+        val ids = rows.map { it.id }.toSet()
         if (isDisjointReplacement(previousIds, ids)) {
             policy = policy.resume()
         }
         previousIds = ids
-        policy = policy.contentChanged(messages.lastOrNull())
-        if (policy.following && messages.isNotEmpty()) list.scrollToItem(0)
+        policy = policy.contentChanged(newest)
+        if (policy.following && rows.isNotEmpty()) list.scrollToItem(0)
     }
     val refresh = rememberPullToRefreshState()
     // Downward overscroll at a page boundary means read older, never discard loaded history.
@@ -112,7 +132,9 @@ internal fun ConversationTranscript(
             onRefresh = onRefresh
         )
     ) {
-        val images = remember(state.messages) { transcriptImages(state.messages) }
+        val images = remember(state.messages, state.condensed) {
+            transcriptImages(state.loadedMessages())
+        }
         CompositionLocalProvider(LocalMediaGallery provides images) {
             LazyColumn(
                 state = list,
@@ -123,15 +145,23 @@ internal fun ConversationTranscript(
                 if (state.isStreaming) {
                     item(key = "live-thinking-footer") { ConversationThinkingFooter() }
                 }
-                items(rows.asReversed(), key = { it.id }) { row ->
-                    TranscriptMessage(
-                        row,
-                        state.hydrating,
-                        onHydrate,
-                        onSuggestedPrompt,
-                        suggestionsEnabled,
-                        row.showsSuggestions(messages.lastOrNull()?.id, state.isStreaming)
-                    )
+                items(rows.asReversed(), key = { it.id }) { entry ->
+                    val message: @Composable (TranscriptRow) -> Unit = { row ->
+                        TranscriptMessage(
+                            row,
+                            state.hydrating,
+                            onHydrate,
+                            onSuggestedPrompt,
+                            suggestionsEnabled,
+                            row.showsSuggestions(latestId, state.isStreaming)
+                        )
+                    }
+                    val condensed = state.condensed
+                    if (entry.item != null && condensed != null) {
+                        CondensedRow(entry.item, condensed, condensedActions, message)
+                    } else {
+                        entry.row?.let { message(it) }
+                    }
                 }
             }
         }
@@ -192,8 +222,9 @@ private fun EmptyConversation(modifier: Modifier = Modifier) {
 private fun isDisjointReplacement(previous: Set<String>, current: Set<String>) =
     previous.isNotEmpty() && current.isNotEmpty() && previous.none { it in current }
 
-private fun ConversationState.showsEmptyTranscript(): Boolean =
-    !isLoading && !isStreaming && messages.isEmpty()
+private fun ConversationState.showsEmptyTranscript(): Boolean = !isLoading &&
+    !isStreaming &&
+    (condensed?.visibleItems?.isEmpty() ?: messages.isEmpty())
 
 private fun TranscriptRow.showsSuggestions(latestId: String?, streaming: Boolean): Boolean =
     !streaming && messages.last().id == latestId

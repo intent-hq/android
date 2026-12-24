@@ -1,7 +1,5 @@
 package dev.intentapp.android.conversation
 
-import dev.intent.core.protocol.models.ConversationMessage
-
 internal data class TranscriptViewport(
     val atBottom: Boolean,
     val atTop: Boolean,
@@ -15,7 +13,7 @@ internal data class TranscriptScrollPolicy(
     val following: Boolean = true,
     val hasNewMessages: Boolean = false,
     val requestedToken: String? = null,
-    val tail: ConversationMessage? = null,
+    val tail: Any? = null,
     val hasLeftBottom: Boolean = false
 ) {
     fun pause() = copy(following = false)
@@ -31,9 +29,9 @@ internal data class TranscriptScrollPolicy(
         return if (!viewport.atTop) next.copy(requestedToken = null) else next
     }
 
-    fun contentChanged(message: ConversationMessage?) = copy(
-        tail = message,
-        hasNewMessages = hasNewMessages || (!following && tail != null && message != tail)
+    fun contentChanged(newest: Any?) = copy(
+        tail = newest,
+        hasNewMessages = hasNewMessages || (!following && tail != null && newest != tail)
     )
 
     fun shouldLoad(viewport: TranscriptViewport) = viewport.atTop &&

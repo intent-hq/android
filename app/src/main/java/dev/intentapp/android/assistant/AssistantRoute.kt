@@ -29,6 +29,8 @@ import dev.intentapp.android.conversation.ConversationSendStore
 import dev.intentapp.android.conversation.ConversationStore
 import dev.intentapp.android.conversation.RpcConversationCommands
 import dev.intentapp.android.conversation.RpcConversationSession
+import dev.intentapp.android.conversation.condensedView
+import dev.intentapp.android.conversation.conversationDisplay
 import dev.intentapp.android.conversation.markConversationSeen
 import dev.intentapp.android.conversation.scheduleSeen
 import dev.intentapp.android.markdown.LocalMarkdownNoteLink
@@ -102,7 +104,7 @@ private fun AssistantConversation(
             ConversationStore(
                 RpcConversationSession(session, ASSISTANT_WORKSPACE, agentId),
                 agentId
-            )
+            ).apply { setCondensed(context.conversationDisplay().condensedView) }
         }
     val sends =
         remember(session, agentId) {

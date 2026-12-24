@@ -102,7 +102,8 @@ fun ConversationRoute(
         },
         modifier,
         onSuggestedPrompt = sends::sendSuggestedPrompt,
-        suggestionsEnabled = sending.attempts.isEmpty()
+        suggestionsEnabled = sending.attempts.isEmpty(),
+        condensedActions = remember(store) { CondensedActions(store::toggle, store::load) }
     ) {
         statusStrip(streaming)
         ConversationComposer(
@@ -169,6 +170,7 @@ fun ConversationScreen(
     modifier: Modifier = Modifier,
     onSuggestedPrompt: (String) -> Boolean = { false },
     suggestionsEnabled: Boolean = true,
+    condensedActions: CondensedActions = CondensedActions(),
     composer: @Composable () -> Unit = {}
 ) {
     Column(
@@ -190,7 +192,8 @@ fun ConversationScreen(
                 1f
             ).then(dev.intentapp.android.drawers.LocalTranscriptDrawerGesture.current),
             onSuggestedPrompt,
-            suggestionsEnabled
+            suggestionsEnabled,
+            condensedActions
         )
         composer()
     }
