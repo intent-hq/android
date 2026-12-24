@@ -22,9 +22,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableLongStateOf
@@ -80,7 +82,9 @@ internal fun ConnectingScreen(
 @Composable
 internal fun ConnectingBack(visible: Boolean, onBack: () -> Unit, modifier: Modifier = Modifier) {
     AnimatedVisibility(visible, modifier, enter = fadeIn(), exit = fadeOut()) {
-        CompactAppBar("", onBack = onBack)
+        CompositionLocalProvider(LocalContentColor provides IntentScreen.text) {
+            CompactAppBar("", onBack = onBack)
+        }
     }
 }
 

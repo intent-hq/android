@@ -130,6 +130,7 @@ class CreationRepositoryStore(private val operations: WorkspaceOperations) {
     }
 }
 
+@Suppress("ReturnCount") // Rows that are not usable folders are skipped.
 private fun recentRepository(row: JsonObject): CreationRepository? {
     val path = row.optional("path") ?: return githubRepository(row)?.copy(recent = true)
     val normalized = path.replace('\\', '/')
@@ -147,9 +148,13 @@ private fun recentRepository(row: JsonObject): CreationRepository? {
 }
 
 private fun githubRepository(row: JsonObject): CreationRepository? {
-    val owner = row.optional("owner") ?: return null
-    val name = row.optional("name") ?: return null
-    return CreationRepository(owner, name, row.optional("defaultBranch").orEmpty())
+    val owner = row.optional("owner")
+    val name = row.optional("name")
+    return if (owner == null || name == null) {
+        null
+    } else {
+        CreationRepository(owner, name, row.optional("defaultBranch").orEmpty())
+    }
 }
 
 private fun JsonObject.optional(key: String): String? =

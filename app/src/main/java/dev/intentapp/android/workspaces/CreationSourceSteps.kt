@@ -29,6 +29,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.errors.userMessage
@@ -342,14 +343,16 @@ internal fun CreationSourceSummary(draft: WorkspaceDraft) {
             horizontalArrangement = Arrangement.spacedBy(IntentSpacing.page)
         ) {
             val folder = draft.newRepository || draft.repository?.isLocal == true
-            Text(if (folder) "Folder" else "Repository", Modifier.weight(1f))
+            Text(if (folder) "Folder" else "Repository")
             Text(
                 if (draft.newRepository) {
                     draft.repositoryPath
                 } else {
                     draft.repository?.fullName.orEmpty()
                 },
-                maxLines = 2,
+                Modifier.weight(1f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
         }
