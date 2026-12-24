@@ -8,7 +8,9 @@ import dev.intent.core.protocol.models.ConversationMessage
 import dev.intent.core.protocol.models.ConversationPage
 import dev.intent.core.protocol.models.EntityDelta
 import dev.intent.core.protocol.models.WireJson
+import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.put
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,6 +48,50 @@ class ConversationActivityTest {
         assertFalse(store.state.value.isStreaming)
         delta("assistant", false, "other")
         assertFalse(store.state.value.isStreaming)
+    }
+
+    @Test fun steerSplitDeltaKeepsTurnStreaming() {
+        snapshot(ConversationPage("agent", emptyList(), turnInFlight = true))
+        assertTrue(store.state.value.isStreaming)
+        session.push(
+            ChatPush(
+                "s",
+                "delta",
+                1,
+                delta = EntityDelta(
+                    added = listOf(
+                        ChatEntity(
+                            "agent",
+                            "u-steer",
+                            "user",
+                            ContentBlock("text", "u-steer:0", "Change direction"),
+                            streamingComplete = true,
+                            metadata = buildJsonObject { put("delivery", "steer") }
+                        )
+                    ),
+                    updated = listOf(
+                        ChatEntity(
+                            "agent",
+                            "a1",
+                            "assistant",
+                            ContentBlock("text", "a1:0", "Working"),
+                            streamingComplete = true
+                        )
+                    )
+                )
+            )
+        )
+        assertTrue(store.state.value.isStreaming)
+    }
+
+    @Test fun supportsAgentSteerRequiresExactIntegerOne() {
+        fun caps(raw: String) = WireJson.parseToJsonElement(raw).jsonObject.supportsAgentSteer()
+        assertTrue(caps("""{"agentSteer":1}"""))
+        assertFalse(caps("""{}"""))
+        assertFalse(caps("""{"agentSteer":0}"""))
+        assertFalse(caps("""{"agentSteer":2}"""))
+        assertFalse(caps("""{"agentSteer":true}"""))
+        assertFalse(caps("""{"agentSteer":"1"}"""))
     }
 
     @Test fun firehoseIsFallbackUntilSnapshotButStatusBoundariesRemainAuthoritative() {

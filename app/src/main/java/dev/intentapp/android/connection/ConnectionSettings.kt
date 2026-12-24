@@ -68,6 +68,7 @@ fun ConnectionSettings(
     val appearance by preferences.appearance.collectAsState()
     val notifications by preferences.notifications.collectAsState()
     val lockOrientation by preferences.lockOrientation.collectAsState()
+    val steerByDefault by preferences.steerByDefault.collectAsState()
     val permissionFlow = remember(context, preferences) {
         NotificationPermissionFlow(context, preferences)
     }
@@ -117,6 +118,21 @@ fun ConnectionSettings(
                     trailing = { SettingsSwitch(checked = lockOrientation) }
                 )
             }
+        }
+        SettingsGroup("Chat") {
+            SettingsRow(
+                R.drawable.ic_message_list,
+                "Steer by default",
+                onClick = { preferences.setSteerByDefault(!steerByDefault) },
+                trailing = { SettingsSwitch(checked = steerByDefault) },
+                detail = {
+                    Text(
+                        "Send into a running turn when supported",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = IntentScreen.secondaryText
+                    )
+                }
+            )
         }
         SettingsGroup("Notifications") {
             SettingsRow(

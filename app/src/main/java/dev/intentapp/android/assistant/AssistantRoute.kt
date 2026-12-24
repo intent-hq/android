@@ -27,6 +27,8 @@ import dev.intentapp.android.conversation.RpcConversationCommands
 import dev.intentapp.android.conversation.RpcConversationSession
 import dev.intentapp.android.conversation.markConversationSeen
 import dev.intentapp.android.conversation.scheduleSeen
+import dev.intentapp.android.conversation.supportsAgentSteer
+import dev.intentapp.android.settings.LocalAppPreferences
 import java.io.File
 
 @Composable
@@ -94,11 +96,14 @@ private fun AssistantConversation(
                 agentId
             )
         }
+    val appPreferences = LocalAppPreferences.current
     val sends =
-        remember(session, agentId) {
+        remember(session, agentId, appPreferences) {
             ConversationSendStore(
                 RpcConversationCommands(session, ASSISTANT_WORKSPACE, agentId),
-                agentId
+                agentId,
+                supportsAgentSteer = { session.serverCapabilities.supportsAgentSteer() },
+                steerByDefault = { appPreferences?.steerByDefault?.value ?: true }
             )
         }
     val photos = remember(session, agentId) {

@@ -10,6 +10,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.put
 
 enum class ConversationActivity {
@@ -26,15 +27,22 @@ enum class ConversationActivity {
     }
 }
 
-/** Only assistant terminal blocks end a turn; queued/user echoes do not. */
+/** Only assistant terminal blocks end a turn; steer splits and queued/user echoes keep it live. */
 internal fun EntityDelta<ChatEntity>.streaming(current: Boolean, agentId: String): Boolean {
-    val assistant = (added + updated).filter { it.agentId == agentId && it.role == "assistant" }
+    val matching = (added + updated).filter { it.agentId == agentId }
+    if (matching.any { it.role == "user" && it.metadata?.string("delivery") == "steer" }) {
+        return true
+    }
+    val assistant = matching.filter { it.role == "assistant" }
     return when {
         assistant.any { it.streamingComplete == true } -> false
         assistant.isNotEmpty() -> true
         else -> current
     }
 }
+
+internal fun JsonObject.supportsAgentSteer(): Boolean =
+    (get("agentSteer") as? JsonPrimitive)?.takeUnless { it.isString }?.longOrNull == 1L
 
 internal fun Agent.conversationRunning(): Boolean = turnInFlight ||
     isStreaming ||

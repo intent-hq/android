@@ -29,14 +29,25 @@ internal fun QueuedConversationMessages(
     state: ConversationSendState,
     onRetract: (String) -> Unit,
     onEdit: (String, String) -> Unit,
-    onSendNow: (String) -> Unit
+    onSendNow: (String) -> Unit,
+    onSteer: (String) -> Unit = {}
 ) {
     val (background, human) = state.queue.partition { ConversationNoise.label(it) != null }
     var expanded by remember { mutableStateOf(false) }
     if (human.isNotEmpty()) {
         Text("Queued messages · ${human.size}", style = MaterialTheme.typography.labelSmall)
     }
-    human.forEach { QueuedMessageRow(it, it.id !in state.retracting, onRetract, onEdit, onSendNow) }
+    human.forEach {
+        QueuedMessageRow(
+            it,
+            it.id !in state.retracting,
+            state.canSteer,
+            onRetract,
+            onEdit,
+            onSendNow,
+            onSteer
+        )
+    }
     if (background.isNotEmpty()) {
         Column {
             CompactDisclosure("${background.size} queued background updates", expanded) {
@@ -44,20 +55,31 @@ internal fun QueuedConversationMessages(
             }
             if (expanded) {
                 background.forEach {
-                    QueuedMessageRow(it, it.id !in state.retracting, onRetract, onEdit, onSendNow)
+                    QueuedMessageRow(
+                        it,
+                        it.id !in state.retracting,
+                        state.canSteer,
+                        onRetract,
+                        onEdit,
+                        onSendNow,
+                        onSteer
+                    )
                 }
             }
         }
     }
 }
 
+@Suppress("LongParameterList")
 @Composable
 private fun QueuedMessageRow(
     message: QueuedMessage,
     enabled: Boolean,
+    canSteer: Boolean,
     onRetract: (String) -> Unit,
     onEdit: (String, String) -> Unit,
-    onSendNow: (String) -> Unit
+    onSendNow: (String) -> Unit,
+    onSteer: (String) -> Unit
 ) {
     var editing by remember(message.id) { mutableStateOf(false) }
     var actions by remember(message.id) { mutableStateOf(false) }
@@ -93,6 +115,12 @@ private fun QueuedMessageRow(
                             actions = false
                             editing = true
                         }, enabled = enabled)
+                        if (canSteer) {
+                            DropdownMenuItem(text = { Text("Steer") }, onClick = {
+                                actions = false
+                                onSteer(message.id)
+                            }, enabled = enabled)
+                        }
                         DropdownMenuItem(text = { Text("Send now") }, onClick = {
                             actions = false
                             onSendNow(message.id)

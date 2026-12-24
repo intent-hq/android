@@ -40,6 +40,7 @@ import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.DisclosureLabel
 import dev.intentapp.android.design.IntentTextButton as TextButton
 import dev.intentapp.android.markdown.MarkdownContent
+import dev.intentapp.android.settings.LocalAppPreferences
 
 @Suppress("LongParameterList", "LongMethod") // Wires transcript, drafts, seen state, and controls.
 @Composable
@@ -89,6 +90,36 @@ fun ConversationRoute(
         agent?.metadata?.string("lastSeenMessageId")
     )
     LaunchedEffect(streaming) { sends.observeRunning(streaming) }
+    val steerByDefault =
+        LocalAppPreferences.current?.steerByDefault?.collectAsState()?.value ?: true
+    val sendWithPriority = { text: String, priority: SendPriority ->
+        val ready = photos?.state?.value
+        if (ready?.ready == false) {
+            false
+        } else {
+            val confirmed = draft.confirmation()
+            val accepted = sends.send(
+                text,
+                images = ready?.photos.orEmpty().filter {
+                    it.description?.image == true
+                }.mapNotNull {
+                    it.placed?.messageBlock(true)
+                },
+                files = ready?.photos.orEmpty().filter {
+                    it.description?.image != true
+                }.mapNotNull {
+                    it.placed?.messageBlock()
+                },
+                priority = priority,
+                onConfirmed = {
+                    confirmed()
+                    seen?.sentMessage()
+                }
+            )
+            if (accepted) photos?.consume()
+            accepted
+        }
+    }
     ConversationScreen(
         state.copy(isStreaming = streaming),
         store::loadOlder,
@@ -104,33 +135,10 @@ fun ConversationRoute(
     ) {
         statusStrip(streaming)
         ConversationComposer(
-            sending, { text ->
-                val ready = photos?.state?.value
-                if (ready?.ready == false) {
-                    false
-                } else {
-                    val confirmed = draft.confirmation()
-                    val accepted = sends.send(
-                        text,
-                        images = ready?.photos.orEmpty().filter {
-                            it.description?.image == true
-                        }.mapNotNull {
-                            it.placed?.messageBlock(true)
-                        },
-                        files = ready?.photos.orEmpty().filter {
-                            it.description?.image != true
-                        }.mapNotNull {
-                            it.placed?.messageBlock()
-                        },
-                        onConfirmed = {
-                            confirmed()
-                            seen?.sentMessage()
-                        }
-                    )
-                    if (accepted) photos?.consume()
-                    accepted
-                }
-            }, sends::retract, { id, answers ->
+            sending,
+            { text -> sendWithPriority(text, SendPriority.DEFAULT) },
+            sends::retract,
+            { id, answers ->
                 val ready = questionPhotos?.state?.value
                 if (ready?.ready == false) {
                     false
@@ -146,13 +154,25 @@ fun ConversationRoute(
                     if (accepted) questionPhotos?.consume()
                     accepted
                 }
-            }, photos, draft, sends::retry, sends::refresh,
+            },
+            photos,
+            draft,
+            sends::retry,
+            sends::refresh,
             clearOnSend = false,
             onStop = sends::stopReply,
             onEditQueued = sends::editQueued,
             onSendNow = sends::sendNow,
             onDismissQuestions = sends::dismissQuestions,
-            questionPhotos = questionPhotos
+            questionPhotos = questionPhotos,
+            steerByDefault = steerByDefault,
+            onAlternateSend = { text ->
+                sendWithPriority(
+                    text,
+                    if (steerByDefault) SendPriority.NORMAL else SendPriority.STEER
+                )
+            },
+            onSteerQueued = sends::steerQueued
         )
     }
 }

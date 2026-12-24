@@ -43,6 +43,7 @@ import dev.intentapp.android.navigation.WorkspaceContent
 import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.notifications.LocalNotifications
 import dev.intentapp.android.settings.AppPreferences
+import dev.intentapp.android.settings.LocalAppPreferences
 import java.io.File
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -79,6 +80,7 @@ fun ConnectionRoot(
         onSettings = { utilities = utilities.openUtility("Settings") }
     )
     CompositionLocalProvider(
+        LocalAppPreferences provides preferences,
         LocalConnectionReady provides (state.status == "Connected"),
         dev.intentapp.android.navigation.LocalConnectionName provides
             (

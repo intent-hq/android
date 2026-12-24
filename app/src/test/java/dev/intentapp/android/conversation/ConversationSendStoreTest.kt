@@ -1,5 +1,7 @@
 package dev.intentapp.android.conversation
 
+import dev.intent.core.protocol.RpcError
+import dev.intent.core.protocol.RpcErrorCode
 import dev.intent.core.protocol.models.Agent
 import dev.intent.core.protocol.models.CommandResult
 import dev.intent.core.protocol.models.ContentBlock
@@ -9,6 +11,7 @@ import dev.intent.core.protocol.models.QueueResult
 import dev.intent.core.protocol.models.QueuedMessage
 import dev.intent.core.protocol.models.ResourceContents
 import dev.intent.core.protocol.models.SendResult
+import dev.intent.core.protocol.session.RpcException
 import java.io.Closeable
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
@@ -398,6 +401,113 @@ class ConversationSendStoreTest {
         assertEquals(before, store.state.value)
     }
 
+    @Test
+    fun steersByDefaultWhenSupportedRunningAndSteerable() {
+        var steerByDefault = true
+        val steerStore = ConversationSendStore(
+            commands,
+            "agent",
+            supportsAgentSteer = { true },
+            steerByDefault = { steerByDefault }
+        )
+        steerStore.start()
+        commands.details = Agent("agent", "Agent", turnInFlight = true, steerable = true)
+        steerStore.refresh()
+        assertTrue(steerStore.state.value.canSteer)
+
+        steerStore.send("steer me")
+        assertEquals("steer", commands.sent.last().priority)
+
+        steerStore.send("queue explicitly", priority = SendPriority.NORMAL)
+        assertNull(commands.sent.last().priority)
+
+        steerByDefault = false
+        steerStore.send("queue with setting off")
+        assertNull(commands.sent.last().priority)
+
+        steerStore.send("steer explicitly", priority = SendPriority.STEER)
+        assertEquals("steer", commands.sent.last().priority)
+
+        commands.onSteerable(false)
+        assertFalse(steerStore.state.value.canSteer)
+        steerByDefault = true
+        steerStore.send("non steerable")
+        assertNull(commands.sent.last().priority)
+
+        commands.onSteerable(true)
+        assertTrue(steerStore.state.value.canSteer)
+        steerStore.observeRunning(false)
+        assertFalse(steerStore.state.value.canSteer)
+        steerStore.send("idle send")
+        assertNull(commands.sent.last().priority)
+        steerStore.close()
+    }
+
+    @Test
+    fun refusedComposerSteerFallsBackOnceToNormalSend() {
+        val steerStore = ConversationSendStore(
+            commands,
+            "agent",
+            supportsAgentSteer = { true },
+            steerByDefault = { true }
+        )
+        commands.details = Agent("agent", "Agent", turnInFlight = true, steerable = true)
+        steerStore.refresh()
+        assertTrue(steerStore.state.value.canSteer)
+
+        steerStore.send("follow up")
+        assertEquals(1, commands.sent.size)
+        val first = commands.sent[0]
+        assertEquals("steer", first.priority)
+        first.result.completeExceptionally(steerUnsupportedError())
+
+        assertEquals(2, commands.sent.size)
+        val fallback = commands.sent[1]
+        assertEquals(first.id, fallback.id)
+        assertNull(fallback.priority)
+        assertFalse(steerStore.state.value.steerable)
+        assertFalse(steerStore.state.value.canSteer)
+        fallback.result.complete(SendResult(true, true, messageId = "q1"))
+        assertEquals(SendStatus.QUEUED, steerStore.state.value.attempts.single().status)
+        steerStore.close()
+    }
+
+    @Test
+    fun steerQueuedSendsModeSteerAndFallsBackOnceToInterrupt() {
+        val steerStore = ConversationSendStore(
+            commands,
+            "agent",
+            supportsAgentSteer = { true },
+            steerByDefault = { true }
+        )
+        commands.details = Agent("agent", "Agent", turnInFlight = true, steerable = true)
+        commands.queued = listOf(QueuedMessage("q1", "Queued", "now", 0))
+        steerStore.refresh()
+        assertTrue(steerStore.state.value.canSteer)
+
+        steerStore.steerQueued("q1")
+        assertEquals(1, commands.nowCalls.size)
+        assertEquals("q1" to "steer", commands.nowCalls[0])
+        commands.now[0].completeExceptionally(steerUnsupportedError())
+
+        assertEquals(2, commands.nowCalls.size)
+        assertEquals("q1" to null, commands.nowCalls[1])
+        assertFalse(steerStore.state.value.steerable)
+        assertFalse(steerStore.state.value.canSteer)
+        commands.queued = emptyList()
+        commands.now[1].complete(SendResult(true, false, messageId = "m2"))
+        assertTrue(steerStore.state.value.queue.isEmpty())
+        steerStore.close()
+    }
+
+    private fun steerUnsupportedError() = RpcException(
+        RpcError(
+            RpcErrorCode.INVALID_PARAMS,
+            "steer unsupported",
+            buildJsonObject { put("code", "steer-unsupported") }
+        )
+    )
+
     private companion object {
         const val LOCK_WAIT_SECONDS = 5L
     }
@@ -424,6 +534,7 @@ private data class SentCommand(
     val id: String,
     val content: String,
     val metadata: JsonObject?,
+    val priority: String? = null,
     val result: CompletableFuture<SendResult> = CompletableFuture()
 )
 
@@ -432,13 +543,17 @@ private class FakeCommands : ConversationCommands {
     val edits = mutableListOf<Pair<String, String>>()
     val editResult = CompletableFuture<CommandResult>()
     val now = mutableListOf<CompletableFuture<SendResult>>()
+    val nowCalls = mutableListOf<Pair<String, String?>>()
     val dismissals = mutableListOf<CompletableFuture<CommandResult>>()
     override fun stopReply() = CompletableFuture<CommandResult>().also { stops.add(it) }
     override fun editQueued(id: String, content: String): CompletableFuture<CommandResult> {
         edits.add(id to content)
         return editResult
     }
-    override fun sendNow(id: String) = CompletableFuture<SendResult>().also { now.add(it) }
+    override fun sendNow(id: String, mode: String?): CompletableFuture<SendResult> {
+        nowCalls.add(id to mode)
+        return CompletableFuture<SendResult>().also { now.add(it) }
+    }
     override fun dismissQuestions(id: String) =
         CompletableFuture<CommandResult>().also { dismissals.add(it) }
     var images = emptyList<JsonObject>()
@@ -448,11 +563,12 @@ private class FakeCommands : ConversationCommands {
         content: String,
         metadata: JsonObject?,
         images: List<JsonObject>,
-        files: List<JsonObject>
+        files: List<JsonObject>,
+        priority: String?
     ): CompletableFuture<SendResult> {
         this.images = images
         this.files = files
-        return send(id, content, metadata)
+        return SentCommand(id, content, metadata, priority).also { sent.add(it) }.result
     }
     val sent = mutableListOf<SentCommand>()
     val removals = mutableListOf<CompletableFuture<CommandResult>>()
@@ -461,6 +577,7 @@ private class FakeCommands : ConversationCommands {
     var details = Agent("agent", "Agent")
     var queueReply: CompletableFuture<QueueResult>? = null
     var refresh: () -> Unit = {}
+    var onSteerable: (Boolean) -> Unit = {}
     override fun send(id: String, content: String, metadata: JsonObject?) =
         SentCommand(id, content, metadata).also { sent.add(it) }.result
     override fun queue() =
@@ -471,6 +588,15 @@ private class FakeCommands : ConversationCommands {
     override fun retract(id: String) = CompletableFuture<CommandResult>().also { removals.add(it) }
     override fun watch(onRefresh: () -> Unit, onError: (Throwable) -> Unit): Closeable {
         refresh = onRefresh
+        return Closeable {}
+    }
+    override fun watch(
+        onRefresh: () -> Unit,
+        onError: (Throwable) -> Unit,
+        onSteerable: (Boolean) -> Unit
+    ): Closeable {
+        refresh = onRefresh
+        this.onSteerable = onSteerable
         return Closeable {}
     }
 }

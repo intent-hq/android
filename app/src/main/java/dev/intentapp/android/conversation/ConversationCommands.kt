@@ -14,6 +14,7 @@ import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
@@ -21,26 +22,35 @@ import kotlinx.serialization.json.put
 @Suppress("TooManyFunctions") // One scoped command surface for the conversation.
 interface ConversationCommands {
     fun send(id: String, content: String, metadata: JsonObject?): CompletableFuture<SendResult>
+
+    @Suppress("LongParameterList")
     fun sendAttachments(
         id: String,
         content: String,
         metadata: JsonObject?,
         images: List<JsonObject>,
-        files: List<JsonObject>
+        files: List<JsonObject>,
+        priority: String? = null
     ): CompletableFuture<SendResult> {
-        require(images.isEmpty() && files.isEmpty())
+        require(images.isEmpty() && files.isEmpty() && priority == null)
         return send(id, content, metadata)
     }
     fun stopReply(): CompletableFuture<CommandResult> = unsupportedControl()
     fun editQueued(id: String, content: String): CompletableFuture<CommandResult> =
         unsupportedControl()
-    fun sendNow(id: String): CompletableFuture<SendResult> = unsupportedControl()
+    fun sendNow(id: String, mode: String? = null): CompletableFuture<SendResult> =
+        unsupportedControl()
     fun dismissQuestions(id: String): CompletableFuture<CommandResult> = unsupportedControl()
     fun queue(): CompletableFuture<QueueResult>
     fun retract(id: String): CompletableFuture<CommandResult>
     fun agent(): CompletableFuture<Agent>
     fun history(aroundId: String? = null): CompletableFuture<ConversationPage>
     fun watch(onRefresh: () -> Unit, onError: (Throwable) -> Unit): Closeable
+    fun watch(
+        onRefresh: () -> Unit,
+        onError: (Throwable) -> Unit,
+        onSteerable: (Boolean) -> Unit
+    ): Closeable = watch(onRefresh, onError)
 }
 
 @Suppress("TooManyFunctions") // Implements the conversation command surface.
@@ -63,7 +73,8 @@ class RpcConversationCommands(
         content: String,
         metadata: JsonObject?,
         images: List<JsonObject>,
-        files: List<JsonObject>
+        files: List<JsonObject>,
+        priority: String?
     ) = session.request(
         "agent.sendMessage",
         params {
@@ -73,6 +84,7 @@ class RpcConversationCommands(
             if (images.isNotEmpty()) put("imageBlocks", JsonArray(images))
             if (files.isNotEmpty()) put("fileBlocks", JsonArray(files))
             metadata?.let { put("messageMetadata", it) }
+            priority?.let { put("priority", it) }
         },
         SendResult.serializer()
     )
@@ -86,9 +98,12 @@ class RpcConversationCommands(
         },
         CommandResult.serializer()
     )
-    override fun sendNow(id: String) = session.request(
+    override fun sendNow(id: String, mode: String?) = session.request(
         "agent.sendQueuedMessageNow",
-        params { put("messageId", id) },
+        params {
+            put("messageId", id)
+            mode?.let { put("mode", it) }
+        },
         SendResult.serializer()
     )
     override fun dismissQuestions(id: String) = session.request(
@@ -115,34 +130,51 @@ class RpcConversationCommands(
     )
 
     override fun watch(onRefresh: () -> Unit, onError: (Throwable) -> Unit): Closeable =
-        session.subscribe(
-            SubscriptionSpec(
-                "events.subscribe",
-                buildJsonObject {
-                    put("workspaceId", workspaceId)
-                    put(
-                        "eventTypes",
-                        buildJsonArray {
-                            listOf(
-                                "agent:queue:*",
-                                "agent:message",
-                                "agent:updated",
-                                "agent:stream:end"
-                            )
-                                .forEach { add(JsonPrimitive(it)) }
-                        }
-                    )
-                },
-                notificationMethod = "events.event"
-            ),
-            onMessage = { payload ->
-                val event = payload["event"] as? JsonObject ?: payload
-                val data = event["data"] as? JsonObject
-                if ((data?.get("agentId") as? JsonPrimitive)?.content == agentId) onRefresh()
+        watch(onRefresh, onError) {}
+
+    override fun watch(
+        onRefresh: () -> Unit,
+        onError: (Throwable) -> Unit,
+        onSteerable: (Boolean) -> Unit
+    ): Closeable = session.subscribe(
+        SubscriptionSpec(
+            "events.subscribe",
+            buildJsonObject {
+                put("workspaceId", workspaceId)
+                put(
+                    "eventTypes",
+                    buildJsonArray {
+                        listOf(
+                            "agent:queue:*",
+                            "agent:message",
+                            "agent:updated",
+                            "agent:stream:end"
+                        )
+                            .forEach { add(JsonPrimitive(it)) }
+                    }
+                )
             },
-            onSubscribed = { onRefresh() },
-            onError = onError
-        )
+            notificationMethod = "events.event"
+        ),
+        onMessage = { payload ->
+            val event = payload["event"] as? JsonObject ?: payload
+            val data = event["data"] as? JsonObject
+            if ((data?.get("agentId") as? JsonPrimitive)?.content == agentId) {
+                val type = (event["type"] as? JsonPrimitive)?.content
+                val steerable =
+                    (data["steerable"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull
+                if (type == "agent:updated" && steerable != null) {
+                    onSteerable(steerable)
+                    val nonSteerKeys = data.keys - setOf("agentId", "workspaceId", "steerable")
+                    if (nonSteerKeys.isNotEmpty()) onRefresh()
+                } else {
+                    onRefresh()
+                }
+            }
+        },
+        onSubscribed = { onRefresh() },
+        onError = onError
+    )
 }
 
 private const val COMMAND_HISTORY_LIMIT = 20
