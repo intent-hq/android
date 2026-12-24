@@ -18,6 +18,7 @@ internal class EmbeddedError private constructor(
         private val hintKeys = listOf("codexErrorInfo", "errorKind")
 
         /** [text] must already have its transport wrappers removed. */
+        @Suppress("ReturnCount") // Plain text, broken JSON, then a readable payload.
         fun parse(text: String): EmbeddedError {
             val open = text.indexOf('{')
             if (open < 0) return EmbeddedError(listOf(text), null, emptyList())

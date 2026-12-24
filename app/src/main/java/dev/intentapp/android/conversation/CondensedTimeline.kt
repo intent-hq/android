@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // Pure row helpers for one state type.
+
 package dev.intentapp.android.conversation
 
 import dev.intent.core.protocol.models.ChatEntity
@@ -17,6 +19,12 @@ data class CondensedSection<T>(
     val loading: Boolean = false,
     val failed: Boolean = false,
     val request: Long = 0
+)
+
+/** Opens a grouped range, and reads its next page or retries a failed one. */
+class CondensedActions(
+    val toggle: (CondensedTarget) -> Unit = {},
+    val load: (CondensedTarget) -> Unit = {}
 )
 
 data class CondensedState(

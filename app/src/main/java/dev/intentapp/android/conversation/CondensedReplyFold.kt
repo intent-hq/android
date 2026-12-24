@@ -7,6 +7,7 @@ import dev.intentapp.android.assistant.ActionProposal
 internal class CondensedReplyFold(val label: String, val hiddenIds: Set<String>)
 
 /** Folds the messages a multi-message reply worked through before its answer. */
+@Suppress("ReturnCount") // Each guard is a separate reason to show the whole reply.
 internal fun CondensedItem.replyFold(): CondensedReplyFold? {
     val active = isStreaming == true ||
         messages.any { it.isStreaming == true || it.wasInterrupted() }

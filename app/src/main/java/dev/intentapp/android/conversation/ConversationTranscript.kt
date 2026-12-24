@@ -49,7 +49,8 @@ private class TranscriptEntry(
 
 /** Reverse layout anchors the latest row at the bottom, including rows taller than the viewport. */
 @OptIn(ExperimentalMaterial3Api::class)
-@Suppress("LongMethod", "LongParameterList") // Shared viewport and content state.
+// Shared viewport and content state.
+@Suppress("LongMethod", "LongParameterList", "CyclomaticComplexMethod")
 @Composable
 internal fun ConversationTranscript(
     state: ConversationState,

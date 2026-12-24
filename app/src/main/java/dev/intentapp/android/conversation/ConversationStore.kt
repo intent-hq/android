@@ -112,7 +112,9 @@ class ConversationStore(private val session: ConversationSession, private val ag
             if (snapshot.agentId != agentId) return
             chatLive = true
             epoch++
+            // Grouped rows cannot be joined to plain pages.
             val retained = refreshHistory
+                ?.takeIf { it.condensed == null && it.messages.isNotEmpty() }
             refreshHistory = null
             refreshGap = null
             val tail = ConversationState(
@@ -123,11 +125,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
                     snapshot.isResponding ||
                     snapshot.messages.any { it.isStreaming == true }
             )
-            if (retained == null ||
-                retained.condensed != null ||
-                retained.messages.isEmpty() ||
-                tail.messages.isEmpty()
-            ) {
+            if (retained == null || tail.messages.isEmpty()) {
                 mutableState.value = tail
             } else {
                 refreshGap = RefreshGap(retained, tail)
@@ -227,6 +225,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
         }
     }
 
+    @Suppress("ReturnCount") // Paging prerequisites, then one of two history formats.
     @Synchronized
     fun loadOlder() {
         val token = state.value.nextToken ?: return
@@ -281,6 +280,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
     }
 
     /** Switches between grouped and full history. Takes effect before or after [start]. */
+    @Suppress("ReturnCount") // Only an open, supported conversation has to reload.
     @Synchronized
     fun setCondensed(enabled: Boolean) {
         val source = session.condensed ?: return

@@ -10,6 +10,7 @@ import java.io.Closeable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+@Suppress("TooManyFunctions") // One owner for selection, reads and commit state.
 class GitStore(private val source: GitSession) : Closeable {
     private val mutable = MutableStateFlow(GitState())
     val state = mutable.asStateFlow()

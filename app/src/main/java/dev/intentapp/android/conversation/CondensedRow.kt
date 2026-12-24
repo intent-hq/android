@@ -1,3 +1,5 @@
+@file:Suppress("TooManyFunctions") // One composable for each kind of grouped row.
+
 package dev.intentapp.android.conversation
 
 import androidx.compose.foundation.clickable
@@ -39,12 +41,6 @@ import dev.intentapp.android.R
 import dev.intentapp.android.design.DisclosureChevron
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentSpacing
-
-/** Opens a grouped range, and reads its next page or retries a failed one. */
-class CondensedActions(
-    val toggle: (CondensedTarget) -> Unit = {},
-    val load: (CondensedTarget) -> Unit = {}
-)
 
 /** Turn length from the group summary, for replies whose message does not carry its own. */
 internal val LocalTurnDurationMs = compositionLocalOf<Long?> { null }
