@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.agents.AgentActionDialog
@@ -154,8 +155,9 @@ fun WorkspaceConversations(
                                         throw cancelled
                                     } catch (failure: Exception) {
                                         muteError =
-                                            failure.message
-                                                ?: "Notification setting was not saved."
+                                            failure.userMessage(
+                                                "Notification setting was not saved."
+                                            )
                                     } finally {
                                         muting = false
                                     }

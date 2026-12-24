@@ -1,5 +1,6 @@
 package dev.intentapp.android.workspaces
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.session.RpcException
 import dev.intent.core.protocol.session.SessionDisconnectedException
 import java.io.Closeable
@@ -337,7 +338,7 @@ internal fun transferPlan(response: JsonObject, workspaceId: String): TransferPl
 internal fun transferErrorText(error: Throwable): String = when (error) {
     is TransferException -> error.message.orEmpty()
     is ExecutionException -> error.cause?.let(::transferErrorText) ?: INVALID_RESPONSE
-    is RpcException -> error.error.message.takeIf { it.isNotBlank() } ?: INVALID_RESPONSE
+    is RpcException -> error.userMessage(INVALID_RESPONSE)
     is SessionDisconnectedException ->
         "The host disconnected during transfer. Reconnect and check the workspace."
     is TimeoutException -> "The host took too long to respond. Try again."

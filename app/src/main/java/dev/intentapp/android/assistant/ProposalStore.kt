@@ -1,5 +1,6 @@
 package dev.intentapp.android.assistant
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.session.RpcException
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.agents.NewAgentOptionsStore
@@ -283,7 +284,7 @@ class ProposalStore(
         mutable.value =
             state.value.copy(
                 error =
-                error.cause?.message ?: error.message ?: "Proposal action failed."
+                error.userMessage("Proposal action failed.")
             )
     }
 

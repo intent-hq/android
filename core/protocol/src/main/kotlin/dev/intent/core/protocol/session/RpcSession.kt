@@ -7,6 +7,7 @@ import dev.intent.core.protocol.WssTransport
 import dev.intent.core.protocol.browser.BrowserTunnel
 import dev.intent.core.protocol.browser.TunnelFrame
 import dev.intent.core.protocol.browser.TunnelTransport
+import dev.intent.core.protocol.errors.UserFacingErrorText
 import java.io.Closeable
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -24,11 +25,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.longOrNull
 
-class RpcException(val error: RpcError) : IOException(error.message)
+/** [message] is readable; [error] keeps the wire text. */
+class RpcException(val error: RpcError) : IOException(UserFacingErrorText.remote(error))
 
 /** requestNotSent is set only before a request reaches the transport. */
 class SessionDisconnectedException(val requestNotSent: Boolean = false) :
-    IOException("RPC connection is not ready")
+    IOException(UserFacingErrorText.DISCONNECTED)
 
 enum class SessionState { DISCONNECTED, CONNECTING, HANDSHAKING, READY, CLOSED }
 
@@ -322,7 +324,9 @@ class RpcSession(
         }
         pending[id] = result
         val timeout = executor.schedule({
-            pending.remove(id)?.completeExceptionally(TimeoutException("RPC request timed out"))
+            pending.remove(
+                id
+            )?.completeExceptionally(TimeoutException(UserFacingErrorText.TIMED_OUT))
         }, timeoutMillis, TimeUnit.MILLISECONDS)
         result.whenComplete { _, _ ->
             timeout.cancel(false)
