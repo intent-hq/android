@@ -39,6 +39,7 @@ import dev.intentapp.android.notes.NoteReaderRoute
 import dev.intentapp.android.notes.SessionNoteSource
 import java.io.File
 
+@Suppress("LongParameterList") // Navigation callbacks and a linked thread.
 @Composable
 fun AssistantRoute(
     session: RpcSession,

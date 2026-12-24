@@ -25,6 +25,7 @@ sealed interface IntentAppLink {
             )
         }.getOrNull()
 
+        @Suppress("ReturnCount") // One rule for each link shape.
         private fun route(parts: List<String>): IntentAppLink? {
             if (parts.size == 2 && parts[0] == "workspace") {
                 return parts[1].takeUnless { it in reservedWorkspaces }?.let(::Workspace)

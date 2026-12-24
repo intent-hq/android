@@ -30,7 +30,8 @@ import dev.intentapp.android.terminals.WorkspaceTerminals
 import dev.intentapp.android.workspaces.LocalOpenRecentWorkspaceAgent
 import dev.intentapp.android.workspaces.WorkspaceDetailScreen
 
-@Suppress("LongMethod") // Workspace destinations share the session and Markdown link handler.
+// Workspace destinations share the session and Markdown link handler.
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun WorkspaceContent(
     session: RpcSession,

@@ -11,12 +11,14 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
+import dev.intent.core.protocol.session.RpcException
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.aboveNavigationBar
@@ -48,6 +50,11 @@ import dev.intentapp.android.workspaces.WorkspaceListRoute
 import dev.intentapp.android.workspaces.WorkspaceListState
 import dev.intentapp.android.workspaces.WorkspaceStore
 import dev.intentapp.android.workspaces.WorkspaceTransferScreen
+import java.io.IOException
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 // Connection-scoped navigation state and destinations.
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
@@ -148,19 +155,26 @@ fun IntentNavigation(
         creating = false
         transferring = false
     }
-    val openLink = { link: IntentAppLink ->
+    val linkScope = rememberCoroutineScope()
+    val linkUnavailable = {
+        Toast.makeText(context, "This link is not available.", Toast.LENGTH_SHORT).show()
+    }
+    val openLink: (IntentAppLink) -> Unit = { link ->
         val current = if (assistant) ASSISTANT_WORKSPACE else selected
         when (val target = linkTarget(link, current, assistantOwner, workspaceState)) {
-            null -> Toast.makeText(
-                context,
-                "This link is not available.",
-                Toast.LENGTH_SHORT
-            ).show()
+            null -> linkUnavailable()
             is IntentAppLink.Agent -> if (target.workspaceId == ASSISTANT_WORKSPACE) {
                 assistantThread = target.agentId
                 assistant = true
             } else {
-                openAgent(target.workspaceId.orEmpty(), target.agentId)
+                linkScope.launch {
+                    val workspaceId = target.workspaceId.orEmpty()
+                    if (agentIsMissing(session, workspaceId, target.agentId)) {
+                        linkUnavailable()
+                    } else {
+                        openAgent(workspaceId, target.agentId)
+                    }
+                }
             }
             is IntentAppLink.Note -> {
                 linkedNote = LinkedNote(target.workspaceId, target.noteId, System.nanoTime())
@@ -325,6 +339,29 @@ private fun linkTarget(
     } else {
         workspaces.isLoading || workspaces.workspaces.any { it.id == workspaceId }
     }
-    if (!available) return null
-    return if (link is IntentAppLink.Agent) link.copy(workspaceId = workspaceId) else link
+    return when {
+        !available -> null
+        link is IntentAppLink.Agent -> link.copy(workspaceId = workspaceId)
+        else -> link
+    }
+}
+
+/** Only the daemon's own answer counts: an offline link still opens and reconnects there. */
+private suspend fun agentIsMissing(
+    session: RpcSession,
+    workspaceId: String,
+    agentId: String
+): Boolean {
+    val params = buildJsonObject {
+        put("workspaceId", workspaceId)
+        put("agentId", agentId)
+    }
+    return try {
+        session.request("agent.get", params).await()
+        false
+    } catch (failure: RpcException) {
+        failure.error.dataCode == "not-found"
+    } catch (_: IOException) {
+        false
+    }
 }
