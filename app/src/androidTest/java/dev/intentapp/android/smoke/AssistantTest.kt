@@ -211,7 +211,7 @@ class AssistantTest {
             compose.setContent {
                 IntentTheme(darkTheme = true) {
                     Surface(Modifier.fillMaxSize()) {
-                        AssistantRoute(session, "assistant-test", {}, {})
+                        AssistantRoute(session, "assistant-test", {}, onWorkspace = {})
                     }
                 }
             }
