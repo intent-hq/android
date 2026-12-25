@@ -34,6 +34,7 @@ import dev.intentapp.android.conversation.conversationDisplay
 import dev.intentapp.android.conversation.markConversationSeen
 import dev.intentapp.android.conversation.scheduleSeen
 import dev.intentapp.android.markdown.LocalMarkdownNoteLink
+import dev.intentapp.android.navigation.CancelPendingLinkOnLeave
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.notes.NoteReaderRoute
 import dev.intentapp.android.notes.SessionNoteSource
@@ -99,6 +100,7 @@ private fun AssistantConversation(
     connectionScope: String,
     onWorkspace: (String) -> Unit
 ) {
+    CancelPendingLinkOnLeave(agentId)
     val context = LocalContext.current.applicationContext
     val conversation =
         remember(session, agentId) {

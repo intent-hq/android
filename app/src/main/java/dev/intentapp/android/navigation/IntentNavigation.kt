@@ -1,6 +1,5 @@
 package dev.intentapp.android.navigation
 
-import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
@@ -51,6 +50,9 @@ import dev.intentapp.android.workspaces.WorkspaceListState
 import dev.intentapp.android.workspaces.WorkspaceStore
 import dev.intentapp.android.workspaces.WorkspaceTransferScreen
 import java.io.IOException
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.future.await
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.buildJsonObject
@@ -156,28 +158,34 @@ fun IntentNavigation(
         transferring = false
     }
     val linkScope = rememberCoroutineScope()
-    val linkUnavailable = {
-        Toast.makeText(context, "This link is not available.", Toast.LENGTH_SHORT).show()
+    val pendingLink = remember(session) { AtomicReference<Job?>() }
+    val cancelPendingLink: () -> Unit = remember(pendingLink) {
+        { pendingLink.getAndSet(null)?.cancel() }
+    }
+    DisposableEffect(selectedWorkspace, assistant, creating, transferring, historySelection) {
+        onDispose { cancelPendingLink() }
     }
     val openLink: (IntentAppLink) -> Unit = { link ->
+        cancelPendingLink()
         val current = if (assistant) ASSISTANT_WORKSPACE else selected
         when (val target = linkTarget(link, current, assistantOwner, workspaceState)) {
-            null -> linkUnavailable()
+            null -> context.showUnavailableLink()
             is IntentAppLink.Agent -> if (target.workspaceId == ASSISTANT_WORKSPACE) {
                 assistantThread = target.agentId
                 assistant = true
             } else {
-                linkScope.launch {
+                val lookup = linkScope.launch {
                     val workspaceId = target.workspaceId.orEmpty()
                     if (agentIsMissing(session, workspaceId, target.agentId)) {
-                        linkUnavailable()
+                        context.showUnavailableLink()
                     } else {
                         openAgent(workspaceId, target.agentId)
                     }
                 }
+                pendingLink.set(lookup)
             }
             is IntentAppLink.Note -> {
-                linkedNote = LinkedNote(target.workspaceId, target.noteId, System.nanoTime())
+                linkedNote = LinkedNote(target.workspaceId, target.noteId) { linkedNote = null }
                 historyAgent = null
                 openRecent = false
                 selectedWorkspace = target.workspaceId
@@ -233,6 +241,7 @@ fun IntentNavigation(
         LocalOpenWorkspaceAgent provides openAgent,
         LocalOpenAppLink provides openLink,
         LocalLinkedNote provides linkedNote,
+        LocalCancelPendingLink provides cancelPendingLink,
         dev.intentapp.android.assistant.LocalOpenProposalWorkspace provides { id ->
             selectedWorkspace = id
             assistant = false
@@ -362,6 +371,8 @@ private suspend fun agentIsMissing(
     } catch (failure: RpcException) {
         failure.error.dataCode == "not-found"
     } catch (_: IOException) {
+        false
+    } catch (_: TimeoutException) {
         false
     }
 }

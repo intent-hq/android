@@ -25,6 +25,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,6 +38,7 @@ import dev.intentapp.android.design.IntentTextButton as TextButton
 import dev.intentapp.android.navigation.ChromeAction
 import dev.intentapp.android.navigation.CompactAppBar
 import dev.intentapp.android.navigation.LocalChromeActions
+import dev.intentapp.android.navigation.showUnavailableLink
 
 @Composable
 @Suppress("LongMethod", "CyclomaticComplexMethod") // Thread navigation and its confirmation dialog.
@@ -50,6 +52,7 @@ fun AssistantScreen(
     val state by store.state.collectAsState()
     var history by rememberSaveable { mutableStateOf(false) }
     var deleting by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current.applicationContext
     val launcher = dev.intentapp.android.navigation.LocalLauncherActions.current
     var inChat by rememberSaveable { mutableStateOf(false) }
     val back = { if (launcher != null) inChat = false else onBack() }
@@ -58,8 +61,12 @@ fun AssistantScreen(
     LaunchedEffect(store) { store.refresh() }
     LaunchedEffect(openThread, state.loaded, state.loading) {
         if (openThread != null && state.loaded && !state.loading) {
-            if (store.select(openThread)) inChat = true
-            history = false
+            if (store.select(openThread)) {
+                inChat = true
+                history = false
+            } else {
+                context.showUnavailableLink()
+            }
             onThreadOpened()
         }
     }

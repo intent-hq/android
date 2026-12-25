@@ -43,6 +43,7 @@ import dev.intentapp.android.design.horizontalBleed
 import dev.intentapp.android.drawers.LocalCurrentHistoryAgent
 import dev.intentapp.android.drawers.LocalDrawerButtons
 import dev.intentapp.android.drawers.WorkspaceDrawers
+import dev.intentapp.android.navigation.CancelPendingLinkOnLeave
 import dev.intentapp.android.navigation.ChromeAction
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.scripts.WorkspaceScriptsHost
@@ -111,6 +112,7 @@ fun WorkspaceConversations(
             onCreateHandled()
         }
     }
+    CancelPendingLinkOnLeave(selected to creating)
     val creation = remember(session) { NewAgentOptionsStore(RpcWorkspaceOperations(session)) }
     val recentError = recentWorkspaceAgentEntry(session, workspaceId, selected, creating) {
         selected = it
