@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -40,6 +41,7 @@ import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.DisclosureLabel
 import dev.intentapp.android.design.IntentTextButton as TextButton
 import dev.intentapp.android.markdown.MarkdownContent
+import dev.intentapp.android.visual.LocalMarkdownStreaming
 
 @Suppress("LongParameterList", "LongMethod") // Wires transcript, drafts, seen state, and controls.
 @Composable
@@ -100,7 +102,8 @@ fun ConversationRoute(
         },
         modifier,
         onSuggestedPrompt = sends::sendSuggestedPrompt,
-        suggestionsEnabled = sending.attempts.isEmpty()
+        suggestionsEnabled = sending.attempts.isEmpty(),
+        condensedActions = remember(store) { CondensedActions(store::toggle, store::load) }
     ) {
         statusStrip(streaming)
         ConversationComposer(
@@ -167,6 +170,7 @@ fun ConversationScreen(
     modifier: Modifier = Modifier,
     onSuggestedPrompt: (String) -> Boolean = { false },
     suggestionsEnabled: Boolean = true,
+    condensedActions: CondensedActions = CondensedActions(),
     composer: @Composable () -> Unit = {}
 ) {
     Column(
@@ -188,7 +192,8 @@ fun ConversationScreen(
                 1f
             ).then(dev.intentapp.android.drawers.LocalTranscriptDrawerGesture.current),
             onSuggestedPrompt,
-            suggestionsEnabled
+            suggestionsEnabled,
+            condensedActions
         )
         composer()
     }
@@ -205,10 +210,12 @@ internal fun TranscriptMessage(
     showSuggestions: Boolean
 ) {
     val message = row.messages.first()
-    val activity = message.isToolActivity()
-    val notice = remember(message) {
-        message.turnFailureLabel() ?: ConversationNoise.label(message)
+    message.failureDetails()?.let {
+        TurnFailureCard(row.id, it)
+        return
     }
+    val activity = message.isToolActivity()
+    val notice = remember(message) { ConversationNoise.label(message) }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable(row.id) {
         mutableStateOf(false)
     }
@@ -290,7 +297,11 @@ private fun TranscriptMessageContents(
                     }
                 }
             }
-            TranscriptSections(message, sections, hydrating, onHydrate)
+            CompositionLocalProvider(
+                LocalMarkdownStreaming provides (message.isStreaming == true)
+            ) {
+                TranscriptSections(message, sections, hydrating, onHydrate)
+            }
             if (showSuggestions && !promptSent && presentation.prompts.isNotEmpty()) {
                 val focusManager = LocalFocusManager.current
                 val keyboard = LocalSoftwareKeyboardController.current
@@ -365,7 +376,7 @@ internal fun TranscriptBlock(block: ContentBlock, hydrating: Boolean, onHydrate:
 @Composable
 private fun BlockContent(block: ContentBlock) {
     when (block.type) {
-        "text" -> TranscriptText(block.text.orEmpty())
+        "text" -> TranscriptText(stripBrowserMarker(block.text.orEmpty()))
         "tool_use", "tool_result" -> Text(
             toolBody(block),
             style = MaterialTheme.typography.bodySmall

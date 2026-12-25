@@ -19,6 +19,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.agents.AgentActionDialog
@@ -42,6 +43,7 @@ import dev.intentapp.android.design.horizontalBleed
 import dev.intentapp.android.drawers.LocalCurrentHistoryAgent
 import dev.intentapp.android.drawers.LocalDrawerButtons
 import dev.intentapp.android.drawers.WorkspaceDrawers
+import dev.intentapp.android.navigation.CancelPendingLinkOnLeave
 import dev.intentapp.android.navigation.ChromeAction
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.scripts.WorkspaceScriptsHost
@@ -110,6 +112,7 @@ fun WorkspaceConversations(
             onCreateHandled()
         }
     }
+    CancelPendingLinkOnLeave(selected to creating)
     val creation = remember(session) { NewAgentOptionsStore(RpcWorkspaceOperations(session)) }
     val recentError = recentWorkspaceAgentEntry(session, workspaceId, selected, creating) {
         selected = it
@@ -154,8 +157,9 @@ fun WorkspaceConversations(
                                         throw cancelled
                                     } catch (failure: Exception) {
                                         muteError =
-                                            failure.message
-                                                ?: "Notification setting was not saved."
+                                            failure.userMessage(
+                                                "Notification setting was not saved."
+                                            )
                                     } finally {
                                         muting = false
                                     }
@@ -179,8 +183,12 @@ fun WorkspaceConversations(
                 )
             }
             DisposableEffect(proposals) { onDispose { proposals.close() } }
+            val context = LocalContext.current.applicationContext
+            val preferences = remember(context) { context.conversationDisplay() }
+            var condensed by remember(preferences) { mutableStateOf(preferences.condensedView) }
             val conversation = remember(session, workspaceId, agentId) {
                 ConversationStore(RpcConversationSession(session, workspaceId, agentId), agentId)
+                    .apply { setCondensed(condensed) }
             }
             val agentWatches = remember(session, workspaceId, agentId) {
                 AgentWatchStore(RpcAgentWatchSource(session, workspaceId, agentId), agentId)
@@ -196,7 +204,6 @@ fun WorkspaceConversations(
                     agentId
                 )
             }
-            val context = LocalContext.current.applicationContext
             val draft = remember(connectionScope, workspaceId, agentId) {
                 if (connectionScope.isBlank()) {
                     ComposerDraft()
@@ -252,12 +259,6 @@ fun WorkspaceConversations(
                     )
                 }
             }
-            val preferences = remember(context) {
-                context.getSharedPreferences(
-                    "conversation-display",
-                    android.content.Context.MODE_PRIVATE
-                )
-            }
             var collapseOutput by remember(preferences) {
                 mutableStateOf(preferences.getBoolean("collapse-intermediate-output", true))
             }
@@ -305,6 +306,14 @@ fun WorkspaceConversations(
                                             collapseOutput
                                         ).apply()
                                 },
+                                ChromeAction(
+                                    "Condensed view",
+                                    icon = R.drawable.ic_check.takeIf { condensed }
+                                ) {
+                                    condensed = !condensed
+                                    preferences.condensedView = condensed
+                                    conversation.setCondensed(condensed)
+                                }.takeIf { conversation.supportsCondensed },
                                 ChromeAction(
                                     "Rename",
                                     enabled = agent != null,

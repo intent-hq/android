@@ -1,5 +1,6 @@
 package dev.intentapp.android.workspaces
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.SubscriptionPush
 import dev.intent.core.protocol.models.Workspace
 import dev.intentapp.android.cache.OfflineCache
@@ -129,7 +130,7 @@ class WorkspaceStore(
                 state.value.copy(
                     isLoading = false,
                     error =
-                    error.message ?: "Cannot load workspaces"
+                    error.userMessage("Cannot load workspaces")
                 )
         }
     }

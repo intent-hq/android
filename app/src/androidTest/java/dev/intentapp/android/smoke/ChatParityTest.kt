@@ -4,7 +4,9 @@ import android.graphics.Bitmap
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -73,12 +75,12 @@ class ChatParityTest {
         }
         compose.onNodeWithText("The build passed.").assertIsDisplayed()
         compose.onNodeWithText("Working").assertDoesNotExist()
-        compose.onNodeWithText(limit).assertDoesNotExist()
+        compose.onAllNodesWithText(limit).assertCountEquals(1)
         screenshot("chat-parity-folded")
         compose.onNodeWithText("Worked for 1m 28s").performClick()
         compose.onNodeWithText("Checking the build").assertIsDisplayed()
-        compose.onNodeWithText("Usage limit reached").performClick()
-        compose.onNodeWithText(limit).assertIsDisplayed()
+        compose.onNodeWithText("Details").performClick()
+        compose.onNodeWithText("Copy").assertIsDisplayed()
         screenshot("chat-parity-expanded")
     }
 

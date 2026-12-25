@@ -47,6 +47,8 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import dev.intentapp.android.R
 import dev.intentapp.android.mermaid.MermaidFence
+import dev.intentapp.android.visual.InlineVisualFence
+import dev.intentapp.android.visual.VISUAL_LANGUAGE
 import kotlinx.coroutines.delay
 import org.commonmark.ext.gfm.tables.TableBlock
 import org.commonmark.ext.gfm.tables.TableCell
@@ -103,7 +105,12 @@ fun MarkdownNode(node: Node) {
         is Paragraph -> MarkdownInline(node)
         is FencedCodeBlock -> {
             val language = node.info.trim().substringBefore(' ').lowercase()
-            if (!LocalMarkdownFenceRenderer.current(language, node.literal)) {
+            val rendered = if (language == VISUAL_LANGUAGE) {
+                InlineVisualFence(node)
+            } else {
+                LocalMarkdownFenceRenderer.current(language, node.literal)
+            }
+            if (!rendered) {
                 MarkdownCode(node.literal, language)
             }
         }

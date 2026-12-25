@@ -12,6 +12,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,12 +23,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.lifecycleScope
+import dev.intentapp.android.connection.ConnectingBack
 import dev.intentapp.android.connection.ConnectionController
 import dev.intentapp.android.connection.ConnectionRoot
 import dev.intentapp.android.connection.ConnectionViewModel
 import dev.intentapp.android.connection.LaunchSplash
 import dev.intentapp.android.connection.LocalNetworkPermissionGate
 import dev.intentapp.android.connection.ScanPairingCodeContract
+import dev.intentapp.android.connection.rememberStuck
 import dev.intentapp.android.design.IntentTheme
 import dev.intentapp.android.settings.AppPreferences
 import dev.intentapp.android.settings.Appearance
@@ -125,7 +128,14 @@ private fun ColdStartSplash(controller: ConnectionController, coldStart: Boolean
     val connecting = state.connecting && state.connections.isNotEmpty()
     if (visible && !held && !connecting) visible = false
     AnimatedVisibility(visible, enter = EnterTransition.None, exit = fadeOut()) {
-        LaunchSplash(Modifier.fillMaxSize())
+        Box {
+            LaunchSplash(Modifier.fillMaxSize())
+            ConnectingBack(
+                rememberStuck(state),
+                controller::disconnect,
+                Modifier.statusBarsPadding()
+            )
+        }
     }
 }
 

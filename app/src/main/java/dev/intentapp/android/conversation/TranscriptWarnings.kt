@@ -49,6 +49,8 @@ private fun ConversationMessage.echoText(): String? {
         ?.joinToString("\n") { it.text.orEmpty() }?.trim()
 }
 
-internal fun ConversationMessage.turnFailureLabel(): String? = turnFailureText()?.let {
-    if (it.usageLimitTexts().isNotEmpty()) "Usage limit reached" else "Turn failed"
+/** The raw error a failure card shows, or null for any other message. */
+internal fun ConversationMessage.failureDetails(): String? = turnFailureText() ?: when (role) {
+    "error" -> error ?: contentBlocks.mapNotNull { it.text }.joinToString("\n")
+    else -> null
 }

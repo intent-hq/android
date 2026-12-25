@@ -64,8 +64,10 @@ internal fun GitCommitScreen(
             item {
                 if (state.commitLoading) CircularProgressIndicator()
                 state.commitError?.let {
-                    Text(it, color = IntentScreen.error)
-                    TextButton(onClick = { onRetry(commit) }) { Text("Retry commit") }
+                    GitErrorText(it)
+                    if (it != GIT_OFFLINE) {
+                        TextButton(onClick = { onRetry(commit) }) { Text("Retry commit") }
+                    }
                 }
                 if (!state.commitLoading &&
                     state.commitError == null &&
@@ -205,10 +207,12 @@ private fun CommitFileDialog(
 private fun CommitDiffStatus(state: GitState, onFile: (GitCommitFile) -> Unit) {
     if (state.diffLoading) CircularProgressIndicator()
     state.diffError?.let {
-        Text(it, color = IntentScreen.error)
-        TextButton(onClick = {
-            state.commitFiles.firstOrNull { it.path == state.selected?.path }?.let(onFile)
-        }) { Text("Retry diff") }
+        GitErrorText(it)
+        if (it != GIT_OFFLINE) {
+            TextButton(onClick = {
+                state.commitFiles.firstOrNull { it.path == state.selected?.path }?.let(onFile)
+            }) { Text("Retry diff") }
+        }
     }
     if (!state.diffLoading && state.diffError == null && state.diffs.all { it.hunks.isEmpty() }) {
         Text("No text changes")

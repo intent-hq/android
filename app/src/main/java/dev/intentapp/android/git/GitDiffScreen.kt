@@ -35,7 +35,7 @@ fun GitDiffScreen(state: GitState, onRetry: () -> Unit) {
                     color = IntentScreen.secondaryText
                 )
                 if (state.diffLoading) CircularProgressIndicator()
-                state.diffError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+                state.diffError?.let { GitErrorText(it) }
             }
             val hunks = state.diffs.flatMap { it.hunks }
             if (!state.diffLoading && state.diffError == null && hunks.isEmpty()) {

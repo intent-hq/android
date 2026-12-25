@@ -27,8 +27,7 @@ class ConversationSeen(
         if (knownMarker != null) confirmed = knownMarker
         val finished = active && visible && streaming && !state.isStreaming
         if (visible && !state.isLoading && state.error == null) {
-            candidate =
-                state.messages.lastOrNull { it.isStreaming != true && it.id.isNotEmpty() }?.id
+            candidate = state.seenMessageId()
         }
         if (active && !visible) flush()
         active = visible

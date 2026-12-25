@@ -20,6 +20,7 @@ import dev.intentapp.android.files.FilePreviewContent
 import dev.intentapp.android.files.PreviewContent
 import dev.intentapp.android.files.PreviewState
 import dev.intentapp.android.files.WorkspacePreviewKind
+import dev.intentapp.android.files.officeMimeTypes
 import dev.intentapp.android.files.previewContent
 import dev.intentapp.android.files.workspacePreviewKind
 import dev.intentapp.android.navigation.CompactAppBar
@@ -32,6 +33,7 @@ fun mediaPreviewKind(reference: MediaReference): WorkspacePreviewKind = when {
     reference.asset != null && reference.image -> WorkspacePreviewKind.IMAGE
     reference.mimeType == "application/pdf" -> WorkspacePreviewKind.PDF
     reference.mimeType == "text/html" -> WorkspacePreviewKind.HTML
+    reference.mimeType in officeMimeTypes.values -> WorkspacePreviewKind.DOCUMENT
     reference.mimeType?.startsWith("video/") == true -> WorkspacePreviewKind.VIDEO
     reference.mimeType?.startsWith("image/") == true -> WorkspacePreviewKind.IMAGE
     else -> workspacePreviewKind(reference.path ?: reference.name).let {
@@ -68,12 +70,12 @@ fun MediaViewerRoute(file: File, reference: MediaReference, onBack: () -> Unit) 
             Surface(Modifier.fillMaxSize()) {
                 Column {
                     CompactAppBar(reference.name, onBack)
-                    TextButton(onClick = {
-                        runCatching { openMedia(context, file, reference) }.onFailure {
-                            openError =
-                                true
-                        }
-                    }) { Text("Open in another app") }
+                    if (mediaPreviewKind(reference) != WorkspacePreviewKind.DOCUMENT) {
+                        TextButton(onClick = {
+                            runCatching { openMedia(context, file, reference) }
+                                .onFailure { openError = true }
+                        }) { Text("Open in another app") }
+                    }
                     if (openError) Text("No app can open this file.")
                     if (state.content is FilePreviewContent.ImageFile) {
                         ImageFileActions(
@@ -81,7 +83,7 @@ fun MediaViewerRoute(file: File, reference: MediaReference, onBack: () -> Unit) 
                             reference
                         )
                     }
-                    PreviewContent(state) { attempt++ }
+                    PreviewContent(state, reference) { attempt++ }
                 }
             }
         }

@@ -110,7 +110,7 @@ private fun LazyListScope.gitStatusItems(
 ) {
     state.error?.let {
         item(key = "git.error") {
-            Text(it, color = IntentScreen.error, modifier = Modifier.padding(top = 8.dp))
+            GitErrorText(it, Modifier.padding(top = 8.dp))
         }
     }
     if (state.loading && state.status.files.isEmpty()) return
@@ -264,4 +264,14 @@ fun GitScreenPreview() {
             {}
         )
     }
+}
+
+/** Being offline is a state to wait out, not a failure to act on. */
+@Composable
+internal fun GitErrorText(message: String, modifier: Modifier = Modifier) {
+    Text(
+        message,
+        modifier,
+        color = if (message == GIT_OFFLINE) IntentScreen.secondaryText else IntentScreen.error
+    )
 }

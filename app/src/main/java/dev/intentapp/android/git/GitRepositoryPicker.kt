@@ -62,7 +62,11 @@ internal fun GitRepositoryPicker(state: GitState, onSelect: (String?) -> Unit) {
             overflow = TextOverflow.Ellipsis
         )
         state.repositoryError?.let {
-            Text(it, style = MaterialTheme.typography.bodySmall, color = IntentScreen.error)
+            Text(
+                it,
+                style = MaterialTheme.typography.bodySmall,
+                color = if (it == GIT_OFFLINE) IntentScreen.secondaryText else IntentScreen.error
+            )
         }
     }
 }
