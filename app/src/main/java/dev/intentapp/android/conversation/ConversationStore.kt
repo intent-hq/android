@@ -4,7 +4,6 @@ import dev.intent.core.protocol.models.ChatEntity
 import dev.intent.core.protocol.models.ChatPush
 import dev.intent.core.protocol.models.CondensedItem
 import dev.intent.core.protocol.models.CondensedPage
-import dev.intent.core.protocol.models.CondensedUpdateHeader
 import dev.intent.core.protocol.models.ConversationMessage
 import dev.intent.core.protocol.models.ConversationPage
 import dev.intent.core.protocol.models.EntityDelta
@@ -163,6 +162,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
                 condensed = next,
                 nextToken = if (keptOlder) current.nextToken else page.nextToken,
                 loadingOlder = keptOlder && current.loadingOlder,
+                hydrating = if (keptOlder) current.hydrating else emptySet(),
                 isStreaming = streaming,
                 error = null
             )
@@ -326,7 +326,8 @@ class ConversationStore(private val session: ConversationSession, private val ag
                 { token ->
                     source.headers(target, token).thenApply { it.sections to it.nextToken }
                 },
-                CondensedUpdateHeader::id
+                // Header pages run backward in time; message pages run forward.
+                { loaded, page -> (page + loaded).distinctBy { it.id } }
             )
         } else {
             loadSection(
@@ -336,7 +337,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
                 { token ->
                     source.messages(target, token).thenApply { it.messages to it.nextToken }
                 },
-                ConversationMessage::id
+                { loaded, page -> (loaded + page).distinctBy { it.id } }
             )
         }
     }
@@ -346,7 +347,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
         write: (CondensedSection<T>) -> Unit,
         read: () -> CondensedSection<T>?,
         fetch: (String?) -> CompletableFuture<Pair<List<T>, String?>>,
-        id: (T) -> String
+        join: (List<T>, List<T>) -> List<T>
     ) {
         if (previous?.loading == true) return
         val request = ++sectionRequest
@@ -362,7 +363,7 @@ class ConversationStore(private val session: ConversationSession, private val ag
                             entry.copy(loading = false, failed = true)
                         } else {
                             entry.copy(
-                                rows = (entry.rows + page.first).distinctBy(id),
+                                rows = join(entry.rows, page.first),
                                 nextToken = page.second?.takeUnless { it == started.nextToken },
                                 loading = false
                             )

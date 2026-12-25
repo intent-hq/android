@@ -85,11 +85,12 @@ private fun ReplyRow(
         item.surfacedTrigger?.let { TriggerLabel(it) }
         fold?.let { CompactDisclosure(it.label, expanded) { expanded = !expanded } }
         if (showAll) {
+            val inline = remember(item) { item.messages.map { it.id }.toSet() }
             item.omittedMessages?.let {
-                OmittedRange(it, "earlier message", state, actions, message)
+                OmittedRange(it, "earlier message", inline, state, actions, message)
             }
             item.omittedActivity?.let {
-                OmittedRange(it, "earlier activity step", state, actions, message)
+                OmittedRange(it, "earlier activity step", inline, state, actions, message)
             }
         }
         CompositionLocalProvider(
@@ -131,10 +132,12 @@ private fun Preview(text: String) = Text(
     overflow = TextOverflow.Ellipsis
 )
 
+@Suppress("LongParameterList") // One range, its row state and the shared message slot.
 @Composable
 private fun OmittedRange(
     range: CondensedRange,
     noun: String,
+    inline: Set<String>,
     state: CondensedState,
     actions: CondensedActions,
     message: @Composable (TranscriptRow) -> Unit
@@ -150,7 +153,7 @@ private fun OmittedRange(
             color = IntentScreen.secondaryText
         )
     }
-    if (expanded) RangeMessages(target, state, actions, message)
+    if (expanded) RangeMessages(target, state, actions, message, inline)
 }
 
 @Composable
@@ -204,11 +207,12 @@ private fun UpdatesRow(
         if (expanded && item.visibleUpdateCount > 0) {
             val section = state.headers[target] ?: CondensedSection(loading = true)
             Column(Modifier.padding(start = CONTENT_INDENT)) {
-                section.rows.forEach { header ->
-                    key(header.id) { UpdateSection(header, state, actions, message) }
-                }
+                // Each further page is older, so its control sits above the loaded ones.
                 SectionFooter(section, "Show more updates", "Could not load updates.") {
                     actions.load(target)
+                }
+                section.rows.forEach { header ->
+                    key(header.id) { UpdateSection(header, state, actions, message) }
                 }
             }
         }
@@ -275,14 +279,16 @@ private fun RangeMessages(
     target: CondensedTarget,
     state: CondensedState,
     actions: CondensedActions,
-    message: @Composable (TranscriptRow) -> Unit
+    message: @Composable (TranscriptRow) -> Unit,
+    inline: Set<String> = emptySet()
 ) {
     val section = state.messages[target] ?: CondensedSection(loading = true)
     Column(
         Modifier.padding(start = CONTENT_INDENT, bottom = MESSAGE_BLOCK_SPACING),
         verticalArrangement = Arrangement.spacedBy(MESSAGE_BLOCK_SPACING)
     ) {
-        Messages(section.rows, message)
+        // A range spans the messages its reply already shows.
+        Messages(section.rows.filterNot { it.id in inline }, message)
         SectionFooter(section, "Load more messages", "Could not load messages.") {
             actions.load(target)
         }
