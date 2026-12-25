@@ -21,6 +21,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.unit.dp
+import dev.intent.core.protocol.errors.userMessage
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentTextButton
@@ -72,7 +73,7 @@ fun WorkspaceCreateScreen(
                 onCreated(id)
             } catch (failure: Exception) {
                 workflow.update(workflow.draft.value.retryable())
-                error = failure.message ?: "An unknown error occurred."
+                error = failure.userMessage("An unknown error occurred.")
             } finally {
                 busy = false
                 onBusy(false)

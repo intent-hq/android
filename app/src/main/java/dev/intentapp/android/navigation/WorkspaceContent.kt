@@ -30,7 +30,8 @@ import dev.intentapp.android.terminals.WorkspaceTerminals
 import dev.intentapp.android.workspaces.LocalOpenRecentWorkspaceAgent
 import dev.intentapp.android.workspaces.WorkspaceDetailScreen
 
-@Suppress("LongMethod") // Workspace destinations share the session and Markdown link handler.
+// Workspace destinations share the session and Markdown link handler.
+@Suppress("LongMethod", "CyclomaticComplexMethod")
 @Composable
 fun WorkspaceContent(
     session: RpcSession,
@@ -63,6 +64,14 @@ fun WorkspaceContent(
             section = WorkspaceDestination.Conversations
         }
     }
+    val linkedNote = LocalLinkedNote.current?.takeIf { it.workspaceId == workspaceId }
+    LaunchedEffect(linkedNote) {
+        linkedNote?.let {
+            destination = WorkspaceDestination.Note(it.noteId)
+            it.consume()
+        }
+    }
+    CancelPendingLinkOnLeave(destination)
     var createAgent by remember(session, workspaceId) { mutableStateOf(false) }
     var createBrowser by remember(session, workspaceId) { mutableStateOf(false) }
     var createTerminal by remember(session, workspaceId) { mutableStateOf(false) }

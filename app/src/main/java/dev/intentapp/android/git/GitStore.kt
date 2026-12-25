@@ -1,5 +1,7 @@
 package dev.intentapp.android.git
 
+import dev.intent.core.protocol.errors.isConnectionLoss
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.GitCommit
 import dev.intent.core.protocol.models.GitCommitFile
 import dev.intent.core.protocol.models.GitFileStatus
@@ -8,6 +10,7 @@ import java.io.Closeable
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
+@Suppress("TooManyFunctions") // One owner for selection, reads and commit state.
 class GitStore(private val source: GitSession) : Closeable {
     private val mutable = MutableStateFlow(GitState())
     val state = mutable.asStateFlow()
@@ -24,7 +27,7 @@ class GitStore(private val source: GitSession) : Closeable {
             synchronized(this) {
                 if (!closed) {
                     mutable.value =
-                        state.value.copy(loading = false, error = error.message)
+                        state.value.copy(loading = false, error = gitErrorText(error))
                 }
             }
         }
@@ -51,12 +54,25 @@ class GitStore(private val source: GitSession) : Closeable {
                     } else {
                         state.value.selectedRoot
                     },
-                    repositoryError = rootError?.message
+                    repositoryError = rootError?.let(::gitErrorText)
                 )
                 readSnapshot(read)
             }
         }
-        if (state.value.selectedCommit == null) state.value.selected?.let(::select)
+        reloadSelection()
+    }
+
+    /** A commit is immutable, so only a load that lost its connection needs another read. */
+    private fun reloadSelection() {
+        val current = state.value
+        val commit = current.selectedCommit
+        when {
+            commit == null -> current.selected?.let(::select)
+            current.commitError == GIT_OFFLINE -> selectCommit(commit)
+            current.diffError == GIT_OFFLINE ->
+                current.commitFiles.firstOrNull { it.path == current.selected?.path }
+                    ?.let(::selectCommitFile)
+        }
     }
 
     private fun readSnapshot(read: Long) {
@@ -72,7 +88,7 @@ class GitStore(private val source: GitSession) : Closeable {
                             state.value.copy(
                                 loading = false,
                                 error =
-                                error.message ?: "Cannot load git changes"
+                                gitErrorText(error)
                             )
                         } else {
                             state.value.copy(
@@ -125,7 +141,7 @@ class GitStore(private val source: GitSession) : Closeable {
                     mutable.value = when {
                         error != null -> state.value.copy(
                             loadingMore = false,
-                            error = error.message
+                            error = gitErrorText(error)
                         )
                         page.nextToken == token -> state.value.copy(
                             loadingMore = false,
@@ -164,7 +180,7 @@ class GitStore(private val source: GitSession) : Closeable {
                     mutable.value = state.value.copy(
                         diffs = diffs.orEmpty().filter { it.path == file.path },
                         diffLoading = false,
-                        diffError = error?.message
+                        diffError = error?.let(::gitErrorText)
                     )
                 }
             }
@@ -192,7 +208,7 @@ class GitStore(private val source: GitSession) : Closeable {
                     mutable.value = state.value.copy(
                         commitFiles = files.orEmpty(),
                         commitLoading = false,
-                        commitError = error?.message
+                        commitError = error?.let(::gitErrorText)
                     )
                     if (error == null) files.firstOrNull()?.let(::selectCommitFile)
                 }
@@ -222,7 +238,7 @@ class GitStore(private val source: GitSession) : Closeable {
                             it.path == file.path
                         },
                         diffLoading = false,
-                        diffError = error?.message
+                        diffError = error?.let(::gitErrorText)
                     )
                 }
             }
@@ -239,3 +255,8 @@ class GitStore(private val source: GitSession) : Closeable {
         lease = null
     }
 }
+
+internal const val GIT_OFFLINE = "Available when reconnected"
+
+private fun gitErrorText(error: Throwable): String =
+    if (error.isConnectionLoss()) GIT_OFFLINE else error.userMessage("Cannot load git changes")

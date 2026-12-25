@@ -10,15 +10,18 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import dev.intent.core.protocol.attachments.AttachmentUploadService
 import dev.intent.core.protocol.attachments.RpcAttachmentClient
+import dev.intent.core.protocol.session.RpcException
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.R
 import dev.intentapp.android.aboveNavigationBar
+import dev.intentapp.android.assistant.ASSISTANT_WORKSPACE
 import dev.intentapp.android.assistant.AssistantRoute
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.cache.OfflineCache
@@ -28,6 +31,8 @@ import dev.intentapp.android.git.LocalWorkspaceRepository
 import dev.intentapp.android.git.repositoryLabel
 import dev.intentapp.android.history.LocalHistoryAgent
 import dev.intentapp.android.history.LocalHistoryNavigation
+import dev.intentapp.android.markdown.IntentAppLink
+import dev.intentapp.android.markdown.LocalOpenAppLink
 import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.workspaces.CreationAgentMemory
 import dev.intentapp.android.workspaces.CreationDraftStore
@@ -41,8 +46,17 @@ import dev.intentapp.android.workspaces.WorkspaceActionDialog
 import dev.intentapp.android.workspaces.WorkspaceActionStore
 import dev.intentapp.android.workspaces.WorkspaceCreateScreen
 import dev.intentapp.android.workspaces.WorkspaceListRoute
+import dev.intentapp.android.workspaces.WorkspaceListState
 import dev.intentapp.android.workspaces.WorkspaceStore
 import dev.intentapp.android.workspaces.WorkspaceTransferScreen
+import java.io.IOException
+import java.util.concurrent.TimeoutException
+import java.util.concurrent.atomic.AtomicReference
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.future.await
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
 
 // Connection-scoped navigation state and destinations.
 @Suppress("LongParameterList", "LongMethod", "CyclomaticComplexMethod")
@@ -131,7 +145,60 @@ fun IntentNavigation(
     val assistantOwner by authority.owner.collectAsState()
     LaunchedEffect(authority, connectionReady) { authority.setConnected(connectionReady) }
     DisposableEffect(authority) { onDispose { authority.close() } }
+    var assistantThread by rememberSaveable(session) { mutableStateOf<String?>(null) }
+    var linkedNote by remember(session) { mutableStateOf<LinkedNote?>(null) }
     val selected = selectedWorkspace
+    val openAgent = { workspaceId: String, agentId: String ->
+        historySelection += 1
+        historyAgent = agentId
+        openRecent = false
+        selectedWorkspace = workspaceId
+        assistant = false
+        creating = false
+        transferring = false
+    }
+    val linkScope = rememberCoroutineScope()
+    val pendingLink = remember(session) { AtomicReference<Job?>() }
+    val cancelPendingLink: () -> Unit = remember(pendingLink) {
+        { pendingLink.getAndSet(null)?.cancel() }
+    }
+    DisposableEffect(selectedWorkspace, assistant, creating, transferring, historySelection) {
+        onDispose { cancelPendingLink() }
+    }
+    val openLink: (IntentAppLink) -> Unit = { link ->
+        cancelPendingLink()
+        val current = if (assistant) ASSISTANT_WORKSPACE else selected
+        when (val target = linkTarget(link, current, assistantOwner, workspaceState)) {
+            null -> context.showUnavailableLink()
+            is IntentAppLink.Agent -> if (target.workspaceId == ASSISTANT_WORKSPACE) {
+                assistantThread = target.agentId
+                assistant = true
+            } else {
+                val lookup = linkScope.launch {
+                    val workspaceId = target.workspaceId.orEmpty()
+                    if (agentIsMissing(session, workspaceId, target.agentId)) {
+                        context.showUnavailableLink()
+                    } else {
+                        openAgent(workspaceId, target.agentId)
+                    }
+                }
+                pendingLink.set(lookup)
+            }
+            is IntentAppLink.Note -> {
+                linkedNote = LinkedNote(target.workspaceId, target.noteId) { linkedNote = null }
+                historyAgent = null
+                openRecent = false
+                selectedWorkspace = target.workspaceId
+                assistant = false
+            }
+            is IntentAppLink.Workspace -> {
+                historyAgent = null
+                openRecent = false
+                selectedWorkspace = target.id
+                assistant = false
+            }
+        }
+    }
     val back = {
         if (!operationBusy) {
             when {
@@ -171,15 +238,10 @@ fun IntentNavigation(
     }.orEmpty()
     WorkspaceActionDialog(lifecycleState, lifecycle)
     CompositionLocalProvider(
-        LocalOpenWorkspaceAgent provides { workspaceId, agentId ->
-            historySelection += 1
-            historyAgent = agentId
-            openRecent = false
-            selectedWorkspace = workspaceId
-            assistant = false
-            creating = false
-            transferring = false
-        },
+        LocalOpenWorkspaceAgent provides openAgent,
+        LocalOpenAppLink provides openLink,
+        LocalLinkedNote provides linkedNote,
+        LocalCancelPendingLink provides cancelPendingLink,
         dev.intentapp.android.assistant.LocalOpenProposalWorkspace provides { id ->
             selectedWorkspace = id
             assistant = false
@@ -208,16 +270,20 @@ fun IntentNavigation(
         val listShown = !assistant && !creating && selected == null
         Column(if (listShown) modifier else modifier.aboveNavigationBar()) {
             when {
-                assistant -> AssistantRoute(session, connectionScope, {
-                    assistant =
-                        false
-                }) {
+                assistant -> AssistantRoute(
+                    session,
+                    connectionScope,
+                    { assistant = false },
+                    openThread = assistantThread,
+                    onThreadOpened = { assistantThread = null }
+                ) {
                     selectedWorkspace = it
                     assistant = false
                     store.refresh()
                 }
                 creating -> {
                     WorkspaceCreateScreen(creation, onBusy = { operationBusy = it }, onCreated = {
+                        creation.repositories.clear()
                         selectedWorkspace = it
                         creating = false
                     }, photos = creationPhotos, onClose = back)
@@ -262,5 +328,51 @@ fun IntentNavigation(
                 else -> workspaceContent(selected) { selectedWorkspace = null }
             }
         }
+    }
+}
+
+/** Resolves a link against the open workspace, or null when its target cannot be opened. */
+private fun linkTarget(
+    link: IntentAppLink,
+    current: String?,
+    assistantOwner: Boolean,
+    workspaces: WorkspaceListState
+): IntentAppLink? {
+    val workspaceId = when (link) {
+        is IntentAppLink.Agent -> link.workspaceId ?: current
+        is IntentAppLink.Note -> link.workspaceId
+        is IntentAppLink.Workspace -> link.id
+    } ?: return null
+    val available = if (workspaceId == ASSISTANT_WORKSPACE) {
+        assistantOwner && link is IntentAppLink.Agent
+    } else {
+        workspaces.isLoading || workspaces.workspaces.any { it.id == workspaceId }
+    }
+    return when {
+        !available -> null
+        link is IntentAppLink.Agent -> link.copy(workspaceId = workspaceId)
+        else -> link
+    }
+}
+
+/** Only the daemon's own answer counts: an offline link still opens and reconnects there. */
+private suspend fun agentIsMissing(
+    session: RpcSession,
+    workspaceId: String,
+    agentId: String
+): Boolean {
+    val params = buildJsonObject {
+        put("workspaceId", workspaceId)
+        put("agentId", agentId)
+    }
+    return try {
+        session.request("agent.get", params).await()
+        false
+    } catch (failure: RpcException) {
+        failure.error.dataCode == "not-found"
+    } catch (_: IOException) {
+        false
+    } catch (_: TimeoutException) {
+        false
     }
 }

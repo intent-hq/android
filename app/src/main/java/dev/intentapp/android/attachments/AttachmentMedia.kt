@@ -5,6 +5,7 @@ import android.content.Intent
 import androidx.core.content.FileProvider
 import dev.intent.core.protocol.attachments.AttachmentDownloadService
 import dev.intent.core.protocol.attachments.AttachmentRpc
+import dev.intentapp.android.files.officeMimeTypes
 import java.io.File
 import java.security.MessageDigest
 import java.util.Base64
@@ -132,13 +133,17 @@ fun safeWorkspacePath(path: String): Boolean = path.isNotBlank() &&
 
 fun openMedia(context: Context, file: File, reference: MediaReference) {
     val uri = FileProvider.getUriForFile(context, "${context.packageName}.attachments", file)
-    val mime =
-        reference.mimeType
-            ?: java.net.URLConnection.guessContentTypeFromName(reference.path ?: reference.name)
-            ?: if (reference.image) "image/*" else "application/octet-stream"
-    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mime)
+    val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, mediaMimeType(reference))
         .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
     context.startActivity(Intent.createChooser(intent, "Open attachment"))
+}
+
+internal fun mediaMimeType(reference: MediaReference): String {
+    val name = reference.path ?: reference.name
+    return reference.mimeType
+        ?: officeMimeTypes[name.substringAfterLast('.', "").lowercase()]
+        ?: java.net.URLConnection.guessContentTypeFromName(name)
+        ?: if (reference.image) "image/*" else "application/octet-stream"
 }
 
 private fun digest(value: String): String = MessageDigest.getInstance("SHA-256")

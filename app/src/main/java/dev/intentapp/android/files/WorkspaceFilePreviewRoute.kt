@@ -57,6 +57,7 @@ internal sealed interface FilePreviewContent {
     data class PdfFile(val file: File) : FilePreviewContent
     data class VideoFile(val file: File) : FilePreviewContent
     data class HtmlFile(val text: String) : FilePreviewContent
+    data class DocumentFile(val file: File) : FilePreviewContent
     data object Unsupported : FilePreviewContent
 }
 
@@ -95,7 +96,7 @@ private fun FilePreviewBody(source: WorkspaceFileSource, path: String, modifier:
         }
     }
     Column(modifier.fillMaxSize()) {
-        state.file?.let { file ->
+        state.file?.takeUnless { state.content is FilePreviewContent.DocumentFile }?.let { file ->
             OpenPreviewButton(file, path, state.content is FilePreviewContent.PdfFile) {
                 openError =
                     it
@@ -110,7 +111,10 @@ private fun FilePreviewBody(source: WorkspaceFileSource, path: String, modifier:
                 )
             }
         }
-        PreviewContent(state) { attempt++ }
+        PreviewContent(
+            state,
+            MediaReference(path.substringAfterLast('/'), false, path = path)
+        ) { attempt++ }
     }
 }
 
@@ -142,9 +146,15 @@ private fun OpenPreviewButton(
 }
 
 @Composable
-internal fun ColumnScope.PreviewContent(state: PreviewState, onRetry: () -> Unit) {
+internal fun ColumnScope.PreviewContent(
+    state: PreviewState,
+    reference: MediaReference,
+    onRetry: () -> Unit
+) {
     when (val content = state.content) {
         is FilePreviewContent.PdfFile -> WorkspacePdfPreview(content.file, Modifier.weight(1f))
+        is FilePreviewContent.DocumentFile ->
+            WorkspaceDocumentPreview(content.file, reference, Modifier.weight(1f))
         is FilePreviewContent.VideoFile -> WorkspaceVideoPreview(content.file, Modifier.weight(1f))
         is FilePreviewContent.HtmlFile -> WorkspaceHtmlPreview(content.text, Modifier.weight(1f))
         is FilePreviewContent.TextFile -> WorkspaceTextPreview(
@@ -185,6 +195,7 @@ internal fun previewContent(file: File, kind: WorkspacePreviewKind): FilePreview
     check(file.length() <= previewByteLimit(kind))
     return when (kind) {
         WorkspacePreviewKind.PDF -> FilePreviewContent.PdfFile(file)
+        WorkspacePreviewKind.DOCUMENT -> FilePreviewContent.DocumentFile(file)
         WorkspacePreviewKind.VIDEO -> FilePreviewContent.VideoFile(file)
         WorkspacePreviewKind.HTML -> FilePreviewContent.HtmlFile(readWorkspaceText(file))
         WorkspacePreviewKind.IMAGE -> FilePreviewContent.ImageFile(

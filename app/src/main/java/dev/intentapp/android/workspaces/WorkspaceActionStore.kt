@@ -1,5 +1,6 @@
 package dev.intentapp.android.workspaces
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Workspace
 import java.io.Closeable
 import java.util.concurrent.CompletableFuture
@@ -93,8 +94,7 @@ internal class WorkspaceActionStore(
         val action = requireNotNull(current.action)
         if (error != null || !confirmed(result, action, workspace.id, title)) {
             mutableState.value = current.copy(
-                error = error?.cause?.message ?: error?.message
-                    ?: "The server did not confirm the workspace change. Try again."
+                error = error.orUnconfirmed()
             )
             return
         }
@@ -132,4 +132,9 @@ private fun confirmed(
         WorkspaceAction.Archive -> matches && confirmedStatus.equals("archived", ignoreCase = true)
         WorkspaceAction.Delete -> success == true
     }
+}
+
+private fun Throwable?.orUnconfirmed(): String {
+    val fallback = "The server did not confirm the workspace change. Try again."
+    return this?.userMessage(fallback) ?: fallback
 }

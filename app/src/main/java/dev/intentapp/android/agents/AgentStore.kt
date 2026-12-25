@@ -1,5 +1,6 @@
 package dev.intentapp.android.agents
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Agent
 import dev.intent.core.protocol.models.SubscriptionPush
 import java.io.Closeable
@@ -119,7 +120,7 @@ class AgentStore(private val session: AgentSession, private val workspaceId: Str
                 state.value.copy(
                     isLoading = false,
                     error =
-                    error.message ?: "Cannot load agents"
+                    error.userMessage("Cannot load agents")
                 )
         }
     }

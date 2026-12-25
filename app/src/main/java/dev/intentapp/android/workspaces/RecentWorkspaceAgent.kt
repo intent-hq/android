@@ -8,6 +8,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Agent
 import dev.intent.core.protocol.session.RpcSession
 import dev.intentapp.android.agents.RpcAgentSession
@@ -50,7 +51,7 @@ internal fun recentWorkspaceAgentEntry(
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                errorMessage = error.message ?: "Cannot open the most recent agent."
+                errorMessage = error.userMessage("Cannot open the most recent agent.")
             }
         }
     }

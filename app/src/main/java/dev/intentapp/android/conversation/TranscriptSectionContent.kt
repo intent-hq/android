@@ -74,8 +74,9 @@ internal fun TranscriptSections(
     onHydrate: (String, String) -> Unit
 ) {
     val collapse = LocalCollapseIntermediateOutput.current
-    val fold = remember(message, sections, collapse) {
-        if (collapse) transcriptTurnFold(message, sections) else null
+    val duration = LocalTurnDurationMs.current
+    val fold = remember(message, sections, collapse, duration) {
+        if (collapse) transcriptTurnFold(message, sections, duration) else null
     }
     var expanded by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
     sections.forEachIndexed { index, section ->

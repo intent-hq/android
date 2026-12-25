@@ -3,6 +3,7 @@ package dev.intentapp.android.agents
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Agent
 import dev.intentapp.android.workspaces.CreationChoice
 import dev.intentapp.android.workspaces.CreationOptionsStore
@@ -61,7 +62,7 @@ class AgentModelSelection(
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            error = "Providers could not load. Retry to continue. ${failure.message.orEmpty()}"
+            error = "Providers could not load. Retry to continue. ${failure.userMessage("")}".trim()
         } finally {
             loading = false
         }
@@ -96,7 +97,9 @@ class AgentModelSelection(
             if (requested == provider) {
                 models = emptyList()
                 modelError =
-                    "Models could not load. Retry or use Provider default. ${failure.message.orEmpty()}"
+                    "Models could not load. Retry or use Provider default. ${failure.userMessage(
+                        ""
+                    )}".trim()
             }
         } finally {
             if (requested == provider) {
@@ -128,7 +131,7 @@ class AgentModelSelection(
             error = if (modelSaved) {
                 "Provider and model were saved, but reasoning was not saved. Try Save again."
             } else {
-                failure.message ?: "Model settings were not saved. Try again."
+                failure.userMessage("Model settings were not saved. Try again.")
             }
             false
         } finally {

@@ -10,6 +10,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.window.DialogProperties
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Agent
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentTextButton as TextButton
@@ -69,7 +70,7 @@ fun AgentActionDialog(
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (failure: Exception) {
-                        error = failure.message ?: "The change was not confirmed. Try again."
+                        error = failure.userMessage("The change was not confirmed. Try again.")
                     } finally {
                         busy = false
                     }

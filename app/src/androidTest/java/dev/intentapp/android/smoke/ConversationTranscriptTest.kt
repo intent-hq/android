@@ -5,9 +5,11 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextEquals
+import androidx.compose.ui.test.hasStateDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -59,6 +61,8 @@ class ConversationTranscriptTest {
         compose.onNodeWithText("Visible answer").assertIsDisplayed()
         compose.onNodeWithText("Private reasoning detail").assertDoesNotExist()
         compose.onNodeWithText("tool payload").assertDoesNotExist()
+        compose.onNodeWithText("Tool activity · 2 items").assertDoesNotExist()
+        compose.onNodeWithText("Worked").performClick()
         compose.onNodeWithText("Tool activity · 2 items").performClick()
         compose.onNodeWithText("thinking").assertDoesNotExist()
         compose.onNodeWithText("Private reasoning detail").assertDoesNotExist()
@@ -366,20 +370,26 @@ class ConversationTranscriptTest {
             "grouped",
             "assistant",
             listOf(
-                ContentBlock("text", text = "<group:Setup>First</group><group:Result>Done</group>")
+                ContentBlock(
+                    "text",
+                    text = "<group:Setup>**First**</group><group:Result>**Done**</group>"
+                )
             ),
             timestamp
         )
         show(ConversationState(messages = listOf(reply), isLoading = false))
-        compose.onNodeWithText("Setup").assertIsDisplayed()
-        compose.onNodeWithText("First").assertDoesNotExist()
+        compose.onNodeWithText("Setup").assertIsDisplayed().assert(hasStateDescription("Collapsed"))
+        compose.onNodeWithText("Result").assert(hasStateDescription("Expanded"))
+        // A collapsed group previews its text without formatting it.
+        compose.onNodeWithText("**First**").assertIsDisplayed()
         compose.onNodeWithText("Done").assertIsDisplayed()
         compose.onNodeWithText("<group:", substring = true).assertDoesNotExist()
         compose.onNodeWithText(timestamp, substring = true).assertDoesNotExist()
         compose.onNodeWithText("Setup").performClick()
         compose.onNodeWithText("First").assertIsDisplayed()
         compose.onNodeWithText("Result").performClick()
-        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Result").assert(hasStateDescription("Collapsed"))
+        compose.onNodeWithText("**Done**").assertIsDisplayed()
         compose.onNodeWithText("Assistant ·", substring = true).assertDoesNotExist()
         screenshot("transcript-groups")
     }

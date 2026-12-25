@@ -1,6 +1,7 @@
 package dev.intent.core.protocol.models
 
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.Transient
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 
@@ -23,7 +24,9 @@ data class ChatPush(
     val seq: Long,
     val snapshot: ConversationPage? = null,
     val delta: EntityDelta<ChatEntity>? = null,
-    val history: ChatHistory? = null
+    val history: ChatHistory? = null,
+    /** Set instead of [snapshot] when the daemon groups the history. */
+    @Transient val condensed: CondensedPage? = null
 )
 
 @Serializable

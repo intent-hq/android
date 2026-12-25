@@ -88,6 +88,13 @@ internal fun transcriptImages(messages: List<ConversationMessage>): List<MediaRe
         }
     }.distinct()
 
+private val browserMarker =
+    Regex("^\\s*::browser-complete\\{(?:\"(?:[^\"\\\\\n]|\\\\.)*\"|[^}\"\n])*\\}[ \\t]*")
+
+/** Drops the machine marker that leads a browser agent's final reply. */
+internal fun stripBrowserMarker(text: String): String =
+    if ("::browser-complete{" in text) browserMarker.replaceFirst(text, "") else text
+
 internal data class TranscriptTextPart(val text: String, val toolMarkup: Boolean = false)
 
 /** Keep surrounding prose visible, but disclose raw tool protocol text on demand. */

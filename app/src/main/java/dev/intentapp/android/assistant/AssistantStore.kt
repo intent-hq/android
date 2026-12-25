@@ -1,5 +1,6 @@
 package dev.intentapp.android.assistant
 
+import dev.intent.core.protocol.errors.userMessage
 import dev.intent.core.protocol.models.Agent
 import dev.intent.core.protocol.models.AgentListResult
 import dev.intent.core.protocol.models.AgentResult
@@ -131,13 +132,10 @@ class AssistantStore(
     }
 
     @Synchronized
-    fun select(id: String) {
-        if (!closed &&
-            state.value.threads.any { it.id == id }
-        ) {
-            mutable.value =
-                state.value.copy(selectedId = id)
-        }
+    fun select(id: String): Boolean {
+        if (closed || state.value.threads.none { it.id == id }) return false
+        mutable.value = state.value.copy(selectedId = id)
+        return true
     }
 
     @Synchronized
@@ -221,7 +219,7 @@ class AssistantStore(
         mutable.value = state.value.copy(
             loading = false,
             busy = false,
-            error = error.cause?.message ?: error.message ?: "Cannot load Assistant."
+            error = error.userMessage("Cannot load Assistant.")
         )
     }
 

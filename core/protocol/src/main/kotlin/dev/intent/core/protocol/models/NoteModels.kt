@@ -77,6 +77,9 @@ data class NoteTaskRow(
 )
 
 @Serializable
+data class NoteTaskPage(val tasks: List<NoteTaskRow>, val nextToken: String? = null)
+
+@Serializable
 data class WorkspaceTask(
     val id: String,
     val title: String,

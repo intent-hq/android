@@ -29,8 +29,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import dev.intent.core.protocol.errors.userMessage
 import dev.intentapp.android.R
 import dev.intentapp.android.design.IntentButton
 import dev.intentapp.android.design.IntentScreen
@@ -135,7 +137,13 @@ private fun RepositorySections(
                             enabled = enabled,
                             leading = {
                                 Icon(
-                                    painterResource(R.drawable.ic_github),
+                                    painterResource(
+                                        if (repo.isLocal) {
+                                            R.drawable.ic_folder
+                                        } else {
+                                            R.drawable.ic_github
+                                        }
+                                    ),
                                     null,
                                     Modifier.size(24.dp),
                                     tint = IntentScreen.secondaryText
@@ -310,7 +318,7 @@ internal fun CreationNewRepository(
                         throw cancelled
                     } catch (failure: Exception) {
                         error =
-                            failure.message ?: "Could not check folder. Retry."
+                            failure.userMessage("Could not check folder. Retry.")
                     } finally {
                         checking = false
                     }
@@ -334,14 +342,17 @@ internal fun CreationSourceSummary(draft: WorkspaceDraft) {
                 .padding(IntentSpacing.page),
             horizontalArrangement = Arrangement.spacedBy(IntentSpacing.page)
         ) {
-            Text(if (draft.newRepository) "Folder" else "Repository", Modifier.weight(1f))
+            val folder = draft.newRepository || draft.repository?.isLocal == true
+            Text(if (folder) "Folder" else "Repository")
             Text(
                 if (draft.newRepository) {
                     draft.repositoryPath
                 } else {
                     draft.repository?.fullName.orEmpty()
                 },
-                maxLines = 2,
+                Modifier.weight(1f),
+                textAlign = TextAlign.End,
+                maxLines = 1,
                 overflow = TextOverflow.MiddleEllipsis
             )
         }

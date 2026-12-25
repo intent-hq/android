@@ -14,9 +14,20 @@ data class CreationRepository(
     val owner: String,
     val name: String,
     val defaultBranch: String = "",
-    val recent: Boolean = false
+    val recent: Boolean = false,
+    /** Folder on the host. Blank for a GitHub repository. */
+    val path: String = ""
 ) {
-    val fullName: String get() = "$owner/$name"
+    val isLocal: Boolean get() = path.isNotBlank()
+
+    val fullName: String get() = if (isLocal) path else "$owner/$name"
+
+    /** The GitHub repository behind this row, when it has one. */
+    val github: CreationRepository?
+        get() = if (isLocal) takeIf { owner.isNotBlank() }?.copy(path = "") else this
+
+    fun matches(prefix: String): Boolean =
+        listOf(fullName, name, "$owner/$name").any { it.startsWith(prefix, ignoreCase = true) }
 }
 
 @Serializable
@@ -52,8 +63,11 @@ data class WorkspaceDraft(
     )
 
     val sourceId: String
-        get() =
-            if (newRepository) "new:$repositoryPath" else "github:${repository?.fullName}@$baseRef"
+        get() = when {
+            newRepository -> "new:$repositoryPath"
+            repository?.isLocal == true -> "local:${repository.path}@$baseRef"
+            else -> "github:${repository?.fullName}@$baseRef"
+        }
 
     /** Like iOS, only a create with attachments stays locked; a plain create stays editable. */
     fun retryable(): WorkspaceDraft =
@@ -74,7 +88,11 @@ data class WorkspaceDraft(
         if (title.isNotBlank()) put("title", title.trim())
         repository?.takeUnless { newRepository }?.let {
             require(baseRef.isNotBlank()) { "Choose a branch" }
-            put("githubUrl", "https://github.com/${it.fullName}")
+            if (it.isLocal) {
+                put("repositoryPath", it.path)
+            } else {
+                put("githubUrl", "https://github.com/${it.fullName}")
+            }
         }
         if (repositoryPath.isNotBlank()) put("repositoryPath", repositoryPath.trim())
         if (newRepository) {

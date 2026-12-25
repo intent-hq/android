@@ -97,7 +97,7 @@ class SavedAssetImagesTest {
         }
         compose.onNodeWithTag("file.image").assertIsDisplayed()
         screenshot("saved-asset-viewer")
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
         compose.onNodeWithContentDescription("Attached image").assertIsDisplayed()
     }
 
@@ -130,7 +130,7 @@ class SavedAssetImagesTest {
             compose.onAllNodes(hasTestTag("file.image")).fetchSemanticsNodes().isNotEmpty()
         }
         assertEquals(2, calls)
-        compose.onNodeWithContentDescription("Back").performClick()
+        compose.onNodeWithContentDescription("Close image").performClick()
         waitImage()
     }
 
