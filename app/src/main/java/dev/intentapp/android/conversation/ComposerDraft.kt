@@ -6,10 +6,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import dev.intentapp.android.voice.VoiceDictationController
+import dev.intentapp.android.voice.VoiceRouter
 import dev.intentapp.android.voice.VoiceServices
 
 /** Composer text stays independent of suggestions and changes made during a send. */
-class ComposerDraft(initialText: String = "", private val save: (String) -> Unit = {}) {
+class ComposerDraft(
+    initialText: String = "",
+    private val workspaceId: String? = null,
+    private val save: (String) -> Unit = {}
+) {
     private var value by mutableStateOf(TextFieldValue(initialText, TextRange(initialText.length)))
     private var revision = 0L
     private var voice: VoiceDictationController? = null
@@ -36,8 +41,8 @@ class ComposerDraft(initialText: String = "", private val save: (String) -> Unit
     val holdsRecording: Boolean get() = voice?.holdsRecording == true
 
     fun voice(services: VoiceServices): VoiceDictationController =
-        voice?.takeIf { it.model === services.model }
-            ?: VoiceDictationController(services.model, services.newCapture, ::insert)
+        voice?.takeIf { it.services === services }
+            ?: VoiceDictationController(services, VoiceRouter(services, workspaceId), ::insert)
                 .also { voice = it }
 
     /** Inserts at the caret of the current text, with a space where words would touch. */

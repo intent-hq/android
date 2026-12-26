@@ -56,7 +56,7 @@ import kotlin.math.roundToInt
 fun VoiceDictationBar(state: VoiceComposerState, onStopResponse: (() -> Unit)?) {
     val voice = state.controller
     Column(Modifier.fillMaxWidth().padding(IntentSpacing.medium)) {
-        voice.notice?.takeIf { voice.phase == VoicePhase.Idle }?.let { NoticeRow(it) }
+        voice.notice?.takeUnless { voice.isBusy }?.let { NoticeRow(it) }
         Row(horizontalArrangement = Arrangement.spacedBy(IntentSpacing.medium)) {
             if (voice.holdsRecording) {
                 CircleButton(R.drawable.intent_close, "Discard recording", voice::cancel)
@@ -69,18 +69,27 @@ fun VoiceDictationBar(state: VoiceComposerState, onStopResponse: (() -> Unit)?) 
             }
         }
     }
-    if (voice.phase == VoicePhase.ConfirmingDownload) {
-        DownloadConsent(voice::confirmDownload, voice::declineDownload)
+    when (voice.phase) {
+        VoicePhase.ChoosingEngine -> VoiceEngineSheet(
+            voice.services.model,
+            voice.router.server?.options.orEmpty(),
+            state::choose,
+            voice::dismissQuestion
+        )
+        VoicePhase.ConfirmingDownload ->
+            DownloadConsent({ state.choose(VoiceEngine.OnDevice) }, voice::dismissQuestion)
+        else -> Unit
     }
 }
 
 @Composable
 private fun RowScope.MainControl(state: VoiceComposerState) {
     val voice = state.controller
-    val model = voice.model
+    val engine = voice.services.engine.value
+    val model = voice.services.model.takeIf { engine == null || engine == VoiceEngine.OnDevice }
     when (val phase = voice.phase) {
-        VoicePhase.ConfirmingDownload, VoicePhase.Idle ->
-            when (val installation = model.state) {
+        VoicePhase.ChoosingEngine, VoicePhase.ConfirmingDownload, VoicePhase.Idle ->
+            when (val installation = model?.state) {
                 is VoiceModelState.Installing ->
                     InstallPill(installation.fraction, model::cancelInstall)
                 VoiceModelState.Failed ->
@@ -121,6 +130,9 @@ private fun NoticeRow(notice: VoiceNotice) {
             withStyle(SpanStyle(textDecoration = TextDecoration.Underline)) {
                 append("Open Settings")
             }
+        }
+        VoiceNotice.EngineUnavailable -> buildAnnotatedString {
+            append("This voice model isn’t set up on this server. Choose another in Settings.")
         }
         VoiceNotice.NoSpeech -> buildAnnotatedString { append("No speech heard.") }
         VoiceNotice.RecordingFailed -> buildAnnotatedString {

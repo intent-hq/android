@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.ime
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -32,6 +33,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import dev.intentapp.android.conversation.ComposerDraft
 import dev.intentapp.android.design.performSelectionTick
+import dev.intentapp.android.navigation.LocalConnectionReady
 import dev.intentapp.android.settings.AppPreferences
 import dev.intentapp.android.settings.LocalAppPreferences
 import kotlinx.coroutines.CompletableDeferred
@@ -66,6 +68,8 @@ class VoiceComposerState internal constructor(
         controller.start(requestPermission)
     }
 
+    fun choose(engine: VoiceEngine) = controller.choose(engine, requestPermission)
+
     fun stop() {
         haptics.performSelectionTick()
         controller.finish()
@@ -77,7 +81,7 @@ class VoiceComposerState internal constructor(
     }
 }
 
-/** Null when the device cannot run dictation. */
+/** Null when neither this phone nor its server can turn speech into text. */
 @Composable
 fun rememberVoiceComposerState(draft: ComposerDraft): VoiceComposerState? {
     val services = LocalVoiceServices.current
@@ -102,15 +106,25 @@ fun rememberVoiceComposerState(draft: ComposerDraft): VoiceComposerState? {
         )
     }
     val controller = state.controller
+    val server = LocalVoiceServer.current
+    val connected = LocalConnectionReady.current
+    SideEffect { controller.router.server = server }
+    LaunchedEffect(services, server, connected) {
+        if (services.model == null && connected) server?.load()
+    }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { controller.finish() }
     DisposableEffect(controller) { onDispose { controller.finish() } }
     val view = LocalView.current
-    val staysAwake = controller.isBusy || controller.model.state is VoiceModelState.Installing
+    val staysAwake = controller.isBusy || services.model?.state is VoiceModelState.Installing
     DisposableEffect(view, staysAwake) {
         if (staysAwake) view.keepScreenOn = true
         onDispose { if (staysAwake) view.keepScreenOn = false }
     }
-    return state
+    val available = services.model != null ||
+        !server?.options.isNullOrEmpty() ||
+        controller.phase != VoicePhase.Idle ||
+        controller.notice != null
+    return state.takeIf { available }
 }
 
 @Composable

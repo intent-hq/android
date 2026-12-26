@@ -13,7 +13,9 @@ import dev.intentapp.android.BuildConfig
 val LocalVoiceServices = staticCompositionLocalOf<VoiceServices?> { null }
 
 class VoiceServices(
-    val model: VoiceModelStore,
+    /** Null on a phone that cannot run the model. */
+    val model: VoiceModelStore?,
+    val engine: VoiceEngineChoice,
     val newCapture: () -> VoiceCapture,
     val requestPermission: (suspend () -> Boolean)? = null
 ) {
@@ -24,22 +26,27 @@ class VoiceServices(
 
         /** Shared by the whole process, so a model download survives activity recreation. */
         fun get(context: Context): VoiceServices? {
-            if (!isSupported(context)) return null
+            if (!context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)) {
+                return null
+            }
             return instance ?: create(context.applicationContext).also { instance = it }
         }
 
-        private fun isSupported(context: Context): Boolean {
+        private fun runsModel(context: Context): Boolean {
             val memory = ActivityManager.MemoryInfo()
             context.getSystemService(ActivityManager::class.java).getMemoryInfo(memory)
             return Build.SUPPORTED_ABIS.firstOrNull() in BuildConfig.VOICE_ABIS.split(",") &&
-                memory.totalMem >= MINIMUM_MEMORY_BYTES &&
-                context.packageManager.hasSystemFeature(PackageManager.FEATURE_MICROPHONE)
+                memory.totalMem >= MINIMUM_MEMORY_BYTES
         }
 
         private fun create(context: Context): VoiceServices {
-            val model = VoiceModelStore(NemotronTranscriber(context))
-            context.registerComponentCallbacks(UnloadOnTrim(model))
-            return VoiceServices(model, { VoiceRecorder(context) })
+            val model = if (runsModel(context)) {
+                VoiceModelStore(NemotronTranscriber(context))
+                    .also { context.registerComponentCallbacks(UnloadOnTrim(it)) }
+            } else {
+                null
+            }
+            return VoiceServices(model, VoiceEngineChoice(context), { VoiceRecorder(context) })
         }
     }
 

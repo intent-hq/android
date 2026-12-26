@@ -202,8 +202,9 @@ The release owner must still complete these steps in Play Console:
 2. Upload the signed `app-release.aab` to the internal testing track first.
 3. Complete the store listing, content rating, target audience, and Data safety form.
    The app sends data only to the user's paired desktop. It requests camera (QR pairing),
-   microphone (voice dictation, processed on the phone), notifications, and local network access.
-   Voice dictation downloads its model from Hugging Face after the user agrees.
+   microphone (voice dictation), notifications, and local network access.
+   Voice dictation downloads its model from Hugging Face after the user agrees. If the user chooses a server model,
+   the recording goes to the paired desktop, which can send it to the provider that the user picked.
 4. Publish a privacy policy URL.
 5. Check Tailcat traffic, QR pairing, and notifications on a physical device from the internal track.
 6. Upload with the application ID `dev.intentapp.android`. It matches the iOS bundle ID `dev.intentapp.ios`
@@ -257,23 +258,30 @@ Host unit tests cover adapter selection and unavailable errors. Native tunnel tr
 
 ## Voice dictation
 
-The composer records a message, transcribes it on the phone, and inserts the text at the caret. It never sends.
+The composer records a message, turns it into text, and inserts the text at the caret. It never sends the message.
+The user chooses the model: the one on the phone, or a provider that is set up on the connected server.
 It matches the iOS feature in [ios#1202](https://github.com/intent-hq/ios/pull/1202).
 
-- **Model:** NVIDIA Nemotron Speech Streaming English 0.6B, the same model as iOS. Android uses the
+- **On-device model:** NVIDIA Nemotron Speech Streaming English 0.6B, the same model as iOS. Android uses the
   int8, 1120 ms ONNX export. English only.
 - **Runtime:** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) on the CPU. Its AAR is on GitHub Releases only,
   so `settings.gradle.kts` reads it from there and `gradle/verification-metadata.xml` pins its SHA-256.
   Change both when you change `sherpa-onnx` in `gradle/libs.versions.toml`.
 - **Download:** about 660 MB from Hugging Face, after the user agrees. `NemotronTranscriber` pins the revision,
   size, and SHA-256 of each file. A marker is written only after the first successful load.
-  The files are in `noBackupFilesDir`. **Settings → Chat** can remove them.
-- **Devices:** arm64-v8a phones with 6 GB of RAM or more. The mic is hidden on other devices.
+  The files are in `noBackupFilesDir`. **Settings → Voice** can download and remove them.
+- **Server models:** ElevenLabs, fal.ai, OpenAI or Whisper through `voice.transcribe`. `VoiceServer` offers a provider
+  when `settings.get` returns its redacted key. Keys that exist only as environment variables on the server do not
+  show there, and members cannot read settings. The app saves the provider and sends it with each request. If the
+  connected server lacks it, the app asks again and never switches to another company.
+- **Devices:** the on-device model needs an arm64-v8a phone with 6 GB of RAM or more. Other phones show the mic
+  only when the connected server has a provider.
   Release builds contain the library for arm64-v8a only. Debug builds also contain x86_64 for emulators;
   `-Pvoice.emulator=true` adds it to a release build.
-- **Privacy:** audio stays in memory. Audio and transcripts are never written to disk, uploaded, or logged.
+- **Privacy:** audio stays in memory. Audio and transcripts are never written to disk or logged. Audio leaves the
+  phone only when the user chose a server model.
 
-`VoiceCapture` and `VoiceTranscriber` hide the microphone and the model, so `VoiceDictationTest` runs with fakes.
+`VoiceCapture`, `VoiceTranscriber` and `VoiceRequests` hide the microphone, the model and the server, so `VoiceDictationTest` runs with fakes.
 The emulator does not prove speed or accuracy on a phone.
 
 ## Mermaid diagrams (under development)
