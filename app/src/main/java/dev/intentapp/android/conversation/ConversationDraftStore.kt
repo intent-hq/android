@@ -16,10 +16,16 @@ class ConversationDraftStore(context: Context, connectionScope: String) {
         val key = listOf(scope, workspaceId, agentId).joinToString("") { "${it.length}:$it" }
             .toByteArray().let { MessageDigest.getInstance("SHA-256").digest(it) }
             .joinToString("") { "%02x".format(it) }
+        // Return to the same draft while its voice recording is not text yet.
+        opened[key]?.takeIf { it.holdsRecording }?.let { return it }
         return ComposerDraft(preferences.getString(key, "").orEmpty()) { text ->
             val editor = preferences.edit()
             if (text.isEmpty()) editor.remove(key) else editor.putString(key, text)
             editor.apply()
-        }
+        }.also { opened[key] = it }
+    }
+
+    private companion object {
+        val opened = mutableMapOf<String, ComposerDraft>()
     }
 }

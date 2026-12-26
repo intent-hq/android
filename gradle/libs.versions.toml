@@ -1,6 +1,7 @@
 [versions]
 termux = "0.118.3" # Source-vendored terminal-emulator; see terminal-emulator/vendor.json
 media3 = "1.8.0"
+sherpa-onnx = "2.0.4" # Update the checksum in gradle/verification-metadata.xml too.
 commonmark = "0.24.0"
 camerax = "1.4.2"
 mlkit-barcode-scanning = "17.3.0"
@@ -26,6 +27,7 @@ androidx-test-junit = "1.2.1"
 androidx-test-espresso = "3.7.0"
 
 [libraries]
+sherpa-onnx = { module = "com.k2fsa.sherpa.onnx:sherpa-onnx-static-link-onnxruntime", version.ref = "sherpa-onnx" }
 androidx-media3-exoplayer = { module = "androidx.media3:media3-exoplayer", version.ref = "media3" }
 androidx-media3-ui = { module = "androidx.media3:media3-ui", version.ref = "media3" }
 androidx-test-runner = { module = "androidx.test:runner", version.ref = "androidx-test-runner" }

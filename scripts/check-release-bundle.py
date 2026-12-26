@@ -11,8 +11,11 @@ bundle = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "app/build/outputs/b
 REQUIRED_ABIS = ("arm64-v8a", "armeabi-v7a", "x86_64")
 PAGE_SIZE = 16 * 1024
 PT_LOAD = 1
-# Go reaches these classes through JNI by name, so R8 must not rename or remove them.
-JNI_CLASSES = ("Lgo/Seq;", "Ltailcatkit/Tailcatkit;", "Ltailcatkit/InterfaceProvider;")
+# Go and sherpa-onnx reach these classes through JNI by name, so R8 must not rename or remove them.
+JNI_CLASSES = (
+    "Lgo/Seq;", "Ltailcatkit/Tailcatkit;", "Ltailcatkit/InterfaceProvider;",
+    "Lcom/k2fsa/sherpa/onnx/OnlineRecognizerConfig;", "Lcom/k2fsa/sherpa/onnx/OnlineStream;",
+)
 
 
 def load_alignments(elf: bytes) -> list[int]:
@@ -55,6 +58,8 @@ with zipfile.ZipFile(bundle) as archive:
     for abi in REQUIRED_ABIS:
         if f"{prefix}{abi}/libgojni.so" not in libraries:
             errors.append(f"Tailcat library is missing for {abi}")
+    if f"{prefix}arm64-v8a/libsherpa-onnx-jni.so" not in libraries:
+        errors.append("Voice dictation library is missing for arm64-v8a")
     classes = set()
     for name in names:
         if re.fullmatch(r"(base/dex/)?classes\d*\.dex", name):

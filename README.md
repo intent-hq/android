@@ -202,7 +202,8 @@ The release owner must still complete these steps in Play Console:
 2. Upload the signed `app-release.aab` to the internal testing track first.
 3. Complete the store listing, content rating, target audience, and Data safety form.
    The app sends data only to the user's paired desktop. It requests camera (QR pairing),
-   notifications, and local network access.
+   microphone (voice dictation, processed on the phone), notifications, and local network access.
+   Voice dictation downloads its model from Hugging Face after the user agrees.
 4. Publish a privacy policy URL.
 5. Check Tailcat traffic, QR pairing, and notifications on a physical device from the internal track.
 6. Upload with the application ID `dev.intentapp.android`. It matches the iOS bundle ID `dev.intentapp.ios`
@@ -253,6 +254,27 @@ The forwarder exposes `localPort` on `127.0.0.1`. Close the forwarder, then the 
 Closing a forwarder stops new connections. Closing its client also stops the tunnel.
 The adapter forwards raw TCP. Callers must verify the pinned TLS certificate before they send bearer credentials through it.
 Host unit tests cover adapter selection and unavailable errors. Native tunnel traffic still needs Android device verification.
+
+## Voice dictation
+
+The composer records a message, transcribes it on the phone, and inserts the text at the caret. It never sends.
+It matches the iOS feature in [ios#1202](https://github.com/intent-hq/ios/pull/1202).
+
+- **Model:** NVIDIA Nemotron Speech Streaming English 0.6B, the same model as iOS. Android uses the
+  int8, 1120 ms ONNX export. English only.
+- **Runtime:** [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx) on the CPU. Its AAR is on GitHub Releases only,
+  so `settings.gradle.kts` reads it from there and `gradle/verification-metadata.xml` pins its SHA-256.
+  Change both when you change `sherpa-onnx` in `gradle/libs.versions.toml`.
+- **Download:** about 660 MB from Hugging Face, after the user agrees. `NemotronTranscriber` pins the revision,
+  size, and SHA-256 of each file. A marker is written only after the first successful load.
+  The files are in `noBackupFilesDir`. **Settings → Chat** can remove them.
+- **Devices:** arm64-v8a phones with 6 GB of RAM or more. The mic is hidden on other devices.
+  Release builds contain the library for arm64-v8a only. Debug builds also contain x86_64 for emulators;
+  `-Pvoice.emulator=true` adds it to a release build.
+- **Privacy:** audio stays in memory. Audio and transcripts are never written to disk, uploaded, or logged.
+
+`VoiceCapture` and `VoiceTranscriber` hide the microphone and the model, so `VoiceDictationTest` runs with fakes.
+The emulator does not prove speed or accuracy on a phone.
 
 ## Mermaid diagrams (under development)
 

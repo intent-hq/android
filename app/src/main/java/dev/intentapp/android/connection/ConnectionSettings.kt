@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -46,10 +47,14 @@ import dev.intentapp.android.R
 import dev.intentapp.android.design.IntentColors
 import dev.intentapp.android.design.IntentScreen
 import dev.intentapp.android.design.IntentSpacing
+import dev.intentapp.android.design.IntentTextButton
 import dev.intentapp.android.design.intentPageInsets
 import dev.intentapp.android.notifications.NotificationPermissionFlow
 import dev.intentapp.android.settings.AppPreferences
 import dev.intentapp.android.settings.Appearance
+import dev.intentapp.android.voice.LocalVoiceServices
+import dev.intentapp.android.voice.VoiceModelState
+import dev.intentapp.android.voice.VoiceModelStore
 
 @Suppress("LongParameterList", "LongMethod") // Settings sections and connection callbacks.
 @Composable
@@ -133,6 +138,12 @@ fun ConnectionSettings(
                     )
                 }
             )
+            LocalVoiceServices.current?.model
+                ?.takeIf { it.state == VoiceModelState.Installed }
+                ?.let {
+                    SettingsDivider()
+                    RemoveVoiceModelRow(it)
+                }
         }
         SettingsGroup("Notifications") {
             SettingsRow(
@@ -187,6 +198,32 @@ fun ConnectionSettings(
             "Intent for Android · Version ${BuildConfig.VERSION_NAME} (build ${BuildConfig.VERSION_CODE})",
             style = MaterialTheme.typography.bodySmall,
             color = IntentScreen.secondaryText
+        )
+    }
+}
+
+@Composable
+private fun RemoveVoiceModelRow(model: VoiceModelStore) {
+    var confirms by remember { mutableStateOf(false) }
+    SettingsRow(R.drawable.ic_delete, "Remove voice model", onClick = { confirms = true })
+    if (confirms) {
+        AlertDialog(
+            onDismissRequest = { confirms = false },
+            title = { Text("Remove the voice model?") },
+            text = {
+                Text(
+                    "This frees about 660 MB. Dictation downloads it again when you next use it."
+                )
+            },
+            confirmButton = {
+                IntentTextButton(onClick = {
+                    confirms = false
+                    model.uninstall()
+                }) { Text("Remove", color = IntentScreen.error) }
+            },
+            dismissButton = {
+                IntentTextButton(onClick = { confirms = false }) { Text("Cancel") }
+            }
         )
     }
 }

@@ -46,6 +46,24 @@ internal fun bundledAcknowledgements(context: Context): List<Acknowledgement> {
             null,
             context.assets.open("mermaid/NOTICE.txt").bufferedReader().use { it.readText() }
         ),
+        Acknowledgement(
+            "sherpa-onnx",
+            "Apache License 2.0",
+            "https://github.com/k2-fsa/sherpa-onnx",
+            raw(R.raw.apache_license)
+        ),
+        Acknowledgement(
+            "ONNX Runtime",
+            "MIT License",
+            "https://github.com/microsoft/onnxruntime",
+            raw(R.raw.onnxruntime_license)
+        ),
+        Acknowledgement(
+            "NVIDIA Nemotron Speech Streaming",
+            "NVIDIA Open Model License",
+            "https://huggingface.co/nvidia/nemotron-speech-streaming-en-0.6b",
+            raw(R.raw.nemotron_license)
+        ),
         if (Tailcat.available) {
             Acknowledgement(
                 "Tailcat",

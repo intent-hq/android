@@ -2,22 +2,14 @@ package dev.intentapp.android.conversation
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,20 +17,14 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -47,12 +33,15 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import dev.intent.core.protocol.models.Question
 import dev.intent.core.protocol.models.QuestionOption
-import dev.intentapp.android.R
 import dev.intentapp.android.attachments.PhotoAttachmentStore
 import dev.intentapp.android.attachments.PhotoAttachments
 import dev.intentapp.android.attachments.PhotoPicker
 import dev.intentapp.android.design.IntentSpacing
 import dev.intentapp.android.design.IntentTextButton as TextButton
+import dev.intentapp.android.voice.VoiceComposerState
+import dev.intentapp.android.voice.VoiceDictationBar
+import dev.intentapp.android.voice.rememberVoiceComposerState
+import dev.intentapp.android.voice.voiceFocus
 
 @Suppress("LongParameterList", "LongMethod") // Shared composer layout.
 @Composable
@@ -75,8 +64,6 @@ fun ConversationComposer(
     onAlternateSend: ((String) -> Boolean)? = null,
     onSteerQueued: (String) -> Unit = {}
 ) {
-    val photoState = photos?.state?.collectAsState()?.value
-    val hasContent = draft.text.isNotBlank() || photoState?.photos?.isNotEmpty() == true
     val focusManager = LocalFocusManager.current
     val keyboard = LocalSoftwareKeyboardController.current
     val finishSend = { accepted: Boolean ->
@@ -102,81 +89,102 @@ fun ConversationComposer(
             )
         }
         photos?.let { PhotoAttachments(it) }
-        val active = hasContent || state.running
-        val composerShape =
-            if (active) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large
-        Surface(
-            shape = composerShape,
-            color = MaterialTheme.colorScheme.surface
-        ) {
-            val style = MaterialTheme.typography.bodyLarge
-            val textMeasurer = rememberTextMeasurer()
-            val text = draft.text
-            val singleLineWidth = textMeasurer.measure(
-                text,
-                style,
-                softWrap = false,
-                maxLines = 1
-            ).size.width
-            ComposerLayout(
-                singleLineWidth = singleLineWidth,
-                hasNewline = '\n' in text || '\r' in text,
-                active = active,
-                editor = { modifier ->
-                    TextField(
-                        draft.text,
-                        { draft.text = it },
-                        modifier
-                            .semantics { contentDescription = "Message" },
-                        placeholder = { Text("Message") },
-                        textStyle = style,
-                        shape = composerShape,
-                        colors = TextFieldDefaults.colors(
-                            focusedContainerColor = Color.Transparent,
-                            unfocusedContainerColor = Color.Transparent,
-                            focusedIndicatorColor = Color.Transparent,
-                            unfocusedIndicatorColor = Color.Transparent,
-                            cursorColor = MaterialTheme.colorScheme.onSurface
-                        )
-                    )
-                },
-                controls = {
-                    photos?.let { PhotoPicker(it) }
-                    if (hasContent) {
-                        val sendEnabled = state.canSendDraft(
-                            clearOnSend,
-                            hasContent,
-                            photoState?.ready != false
-                        )
-                        ComposerSendAction(
-                            canSteer = state.canSteer,
-                            steerByDefault = steerByDefault,
-                            enabled = sendEnabled,
-                            onSend = { finishSend(onSend(draft.text)) },
-                            onAlternateSend = onAlternateSend?.let {
-                                { finishSend(it(draft.text)) }
-                            }
-                        )
-                    }
-                    if (state.running) {
-                        ComposerActionButton(
-                            label = "Stop",
-                            enabled = !state.stopping,
-                            onClick = onStop
-                        ) {
-                            Box(
-                                Modifier.size(COMPOSER_STOP_SIZE)
-                                    .background(
-                                        MaterialTheme.colorScheme.onPrimary,
-                                        RoundedCornerShape(4.dp)
-                                    )
+        ComposerCard(
+            state = state,
+            draft = draft,
+            photos = photos,
+            steerByDefault = steerByDefault,
+            clearOnSend = clearOnSend,
+            onSend = { finishSend(onSend(draft.text)) },
+            onAlternateSend = onAlternateSend?.let { { finishSend(it(draft.text)) } },
+            onStop = onStop
+        )
+    }
+}
+
+@Suppress("LongParameterList") // Draft, attachments, and send actions.
+@Composable
+private fun ComposerCard(
+    state: ConversationSendState,
+    draft: ComposerDraft,
+    photos: PhotoAttachmentStore?,
+    steerByDefault: Boolean,
+    clearOnSend: Boolean,
+    onSend: () -> Unit,
+    onAlternateSend: (() -> Unit)?,
+    onStop: () -> Unit
+) {
+    val photoState = photos?.state?.collectAsState()?.value
+    val hasPhotos = photoState?.photos?.isNotEmpty() == true
+    val hasContent = draft.text.isNotBlank() || hasPhotos
+    val hasDraft = draft.text.isNotEmpty() || hasPhotos
+    val voice = rememberVoiceComposerState(draft)
+    val showsVoiceBar = voice?.showsBar == true
+    val canSend = !draft.isDictating &&
+        state.canSendDraft(clearOnSend, hasContent, photoState?.ready != false)
+    val active = hasContent || state.running || showsVoiceBar
+    val shape = if (active) MaterialTheme.shapes.extraLarge else MaterialTheme.shapes.large
+    Surface(shape = shape, color = MaterialTheme.colorScheme.surface) {
+        Column {
+            if (!showsVoiceBar || hasDraft) {
+                ComposerLayout(
+                    singleLineWidth = singleLineWidth(draft.text),
+                    hasNewline = draft.text.lines().size > 1,
+                    active = active,
+                    editor = { ComposerEditor(draft, voice, shape, it) },
+                    controls = {
+                        photos?.let { PhotoPicker(it) }
+                        voice?.DictateControl(hidden = hasDraft && state.running)
+                        if (hasContent) {
+                            ComposerSendAction(
+                                canSteer = state.canSteer,
+                                steerByDefault = steerByDefault,
+                                enabled = canSend,
+                                onSend = onSend,
+                                onAlternateSend = onAlternateSend
                             )
                         }
+                        ComposerStopAction(state, onStop)
                     }
-                }
-            )
+                )
+            }
+            voice?.takeIf { showsVoiceBar }?.let {
+                VoiceDictationBar(it, onStop.takeIf { state.canStop && !hasDraft })
+            }
         }
     }
+}
+
+@Composable
+private fun singleLineWidth(text: String): Int = rememberTextMeasurer().measure(
+    text,
+    MaterialTheme.typography.bodyLarge,
+    softWrap = false,
+    maxLines = 1
+).size.width
+
+@Composable
+private fun ComposerEditor(
+    draft: ComposerDraft,
+    voice: VoiceComposerState?,
+    shape: Shape,
+    modifier: Modifier
+) {
+    TextField(
+        draft.textField,
+        { draft.textField = it },
+        modifier.voiceFocus(voice).semantics { contentDescription = "Message" },
+        placeholder = { Text("Message") },
+        textStyle = MaterialTheme.typography.bodyLarge,
+        shape = shape,
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+            cursorColor = MaterialTheme.colorScheme.onSurface
+        )
+    )
 }
 
 @Composable
@@ -237,12 +245,14 @@ private fun ComposerLayout(
     }
 }
 
+private val ConversationSendState.canStop get() = running && !stopping
+
 private fun ConversationSendState.canSendDraft(
     clearOnSend: Boolean,
     hasContent: Boolean,
-    attachmentsReady: Boolean
+    ready: Boolean
 ): Boolean = hasContent &&
-    attachmentsReady &&
+    ready &&
     (
         clearOnSend ||
             attempts.all { it.status == SendStatus.ACCEPTED || it.status == SendStatus.QUEUED }
@@ -307,87 +317,7 @@ private fun ComposerPreview() {
     }
 }
 
-@Composable
-private fun ComposerSendAction(
-    canSteer: Boolean,
-    steerByDefault: Boolean,
-    enabled: Boolean,
-    onSend: () -> Unit,
-    onAlternateSend: (() -> Unit)?
-) {
-    val willSteer = canSteer && steerByDefault
-    val alternate = onAlternateSend.takeIf { canSteer }
-    var showSendMenu by remember { mutableStateOf(false) }
-    Box {
-        ComposerActionButton(
-            label = if (willSteer) "Steer" else "Send",
-            enabled = enabled,
-            onClick = onSend,
-            onLongClick = alternate?.let { { showSendMenu = true } }
-        ) {
-            Icon(
-                painterResource(R.drawable.ic_arrow_right),
-                contentDescription = null,
-                modifier = Modifier.size(22.dp),
-                tint = MaterialTheme.colorScheme.onPrimary
-            )
-        }
-        if (alternate != null) {
-            DropdownMenu(
-                expanded = showSendMenu,
-                onDismissRequest = { showSendMenu = false }
-            ) {
-                DropdownMenuItem(
-                    text = { Text(if (willSteer) "Queue message" else "Steer") },
-                    onClick = {
-                        showSendMenu = false
-                        alternate()
-                    },
-                    enabled = enabled
-                )
-            }
-        }
-    }
-}
-
-// iOS WorkspaceComposerAction: 48x40dp lime tile with 16dp radius.
-@Composable
-private fun ComposerActionButton(
-    label: String,
-    enabled: Boolean,
-    onClick: () -> Unit,
-    onLongClick: (() -> Unit)? = null,
-    content: @Composable () -> Unit
-) {
-    val interactionModifier = if (onLongClick != null) {
-        Modifier.combinedClickable(
-            enabled = enabled,
-            role = Role.Button,
-            onClick = onClick,
-            onLongClick = onLongClick
-        )
-    } else {
-        Modifier.clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-    }
-    Box(
-        Modifier
-            .size(width = COMPOSER_ACTION_WIDTH, height = COMPOSER_ACTION_HEIGHT)
-            .clip(MaterialTheme.shapes.medium)
-            .background(MaterialTheme.colorScheme.primary)
-            .alpha(if (enabled) 1f else COMPOSER_DISABLED_ALPHA)
-            .then(interactionModifier)
-            .semantics { contentDescription = label },
-        contentAlignment = Alignment.Center
-    ) {
-        content()
-    }
-}
-
 // TextField adds 16dp; iOS Composer.leadingPadding is 20dp.
 private val COMPOSER_EXTRA_INSET = 4.dp
 private val COMPOSER_MIN_HEIGHT = 56.dp
-private val COMPOSER_ACTION_WIDTH = 48.dp
-private val COMPOSER_ACTION_HEIGHT = 40.dp
-private val COMPOSER_STOP_SIZE = 18.dp
-private const val COMPOSER_DISABLED_ALPHA = 0.4f
 private const val COMPOSER_TRANSITION_MS = 200
