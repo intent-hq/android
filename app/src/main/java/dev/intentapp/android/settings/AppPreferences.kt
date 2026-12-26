@@ -1,10 +1,13 @@
 package dev.intentapp.android.settings
 
 import android.content.Context
+import androidx.compose.runtime.staticCompositionLocalOf
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 enum class Appearance { System, Light, Dark }
+
+val LocalAppPreferences = staticCompositionLocalOf<AppPreferences?> { null }
 
 class AppPreferences(context: Context) {
     private val preferences = context.getSharedPreferences(
@@ -21,6 +24,9 @@ class AppPreferences(context: Context) {
     private val lockOrientationState =
         MutableStateFlow(preferences.getBoolean("lock-orientation", true))
     val lockOrientation = lockOrientationState.asStateFlow()
+    private val steerByDefaultState =
+        MutableStateFlow(preferences.getBoolean("steer-by-default", true))
+    val steerByDefault = steerByDefaultState.asStateFlow()
 
     fun setAppearance(value: Appearance) {
         preferences.edit().putString("appearance", value.name).apply()
@@ -35,5 +41,10 @@ class AppPreferences(context: Context) {
     fun setLockOrientation(value: Boolean) {
         preferences.edit().putBoolean("lock-orientation", value).apply()
         lockOrientationState.value = value
+    }
+
+    fun setSteerByDefault(value: Boolean) {
+        preferences.edit().putBoolean("steer-by-default", value).apply()
+        steerByDefaultState.value = value
     }
 }

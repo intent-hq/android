@@ -48,6 +48,7 @@ import dev.intentapp.android.navigation.ChromeAction
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.scripts.WorkspaceScriptsHost
 import dev.intentapp.android.scripts.workspaceScriptsSection
+import dev.intentapp.android.settings.LocalAppPreferences
 import dev.intentapp.android.status.AgentWatchStore
 import dev.intentapp.android.status.ConversationStatusStrip
 import dev.intentapp.android.status.LocalWatchState
@@ -198,10 +199,13 @@ fun WorkspaceConversations(
                 agentWatches.start()
                 onDispose { agentWatches.close() }
             }
-            val sends = remember(session, workspaceId, agentId) {
+            val appPreferences = LocalAppPreferences.current
+            val sends = remember(session, workspaceId, agentId, appPreferences) {
                 ConversationSendStore(
                     RpcConversationCommands(session, workspaceId, agentId),
-                    agentId
+                    agentId,
+                    supportsAgentSteer = { session.serverCapabilities.supportsAgentSteer() },
+                    steerByDefault = { appPreferences?.steerByDefault?.value ?: true }
                 )
             }
             val draft = remember(connectionScope, workspaceId, agentId) {

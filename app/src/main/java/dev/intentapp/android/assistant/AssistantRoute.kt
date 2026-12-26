@@ -33,11 +33,13 @@ import dev.intentapp.android.conversation.condensedView
 import dev.intentapp.android.conversation.conversationDisplay
 import dev.intentapp.android.conversation.markConversationSeen
 import dev.intentapp.android.conversation.scheduleSeen
+import dev.intentapp.android.conversation.supportsAgentSteer
 import dev.intentapp.android.markdown.LocalMarkdownNoteLink
 import dev.intentapp.android.navigation.CancelPendingLinkOnLeave
 import dev.intentapp.android.navigation.LocalChromeBack
 import dev.intentapp.android.notes.NoteReaderRoute
 import dev.intentapp.android.notes.SessionNoteSource
+import dev.intentapp.android.settings.LocalAppPreferences
 import java.io.File
 
 @Suppress("LongParameterList") // Navigation callbacks and a linked thread.
@@ -109,11 +111,14 @@ private fun AssistantConversation(
                 agentId
             ).apply { setCondensed(context.conversationDisplay().condensedView) }
         }
+    val appPreferences = LocalAppPreferences.current
     val sends =
-        remember(session, agentId) {
+        remember(session, agentId, appPreferences) {
             ConversationSendStore(
                 RpcConversationCommands(session, ASSISTANT_WORKSPACE, agentId),
-                agentId
+                agentId,
+                supportsAgentSteer = { session.serverCapabilities.supportsAgentSteer() },
+                steerByDefault = { appPreferences?.steerByDefault?.value ?: true }
             )
         }
     val photos = remember(session, agentId) {

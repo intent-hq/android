@@ -22,6 +22,7 @@ data class Agent(
     val isWaitingForOtherAgents: Boolean = false,
     val waitingForAgentIds: List<String> = emptyList(),
     val turnInFlight: Boolean = false,
+    val steerable: Boolean = false,
     val lastStreamActivityAt: String? = null,
     val createdAt: String? = null,
     val updatedAt: String? = null,
