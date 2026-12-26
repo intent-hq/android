@@ -44,6 +44,10 @@ import dev.intentapp.android.navigationBarHeight
 import dev.intentapp.android.notifications.LocalNotifications
 import dev.intentapp.android.settings.AppPreferences
 import dev.intentapp.android.settings.LocalAppPreferences
+import dev.intentapp.android.voice.LocalVoiceServer
+import dev.intentapp.android.voice.LocalVoiceServices
+import dev.intentapp.android.voice.VoiceServer
+import dev.intentapp.android.voice.VoiceServices
 import java.io.File
 
 @Suppress("LongMethod", "CyclomaticComplexMethod")
@@ -81,6 +85,8 @@ fun ConnectionRoot(
     )
     CompositionLocalProvider(
         LocalAppPreferences provides preferences,
+        LocalVoiceServices provides remember(context) { VoiceServices.get(context) },
+        LocalVoiceServer provides remember(state.session) { state.session?.let(::VoiceServer) },
         LocalConnectionReady provides (state.status == "Connected"),
         dev.intentapp.android.navigation.LocalConnectionName provides
             (

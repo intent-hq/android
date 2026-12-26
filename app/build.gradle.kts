@@ -77,6 +77,26 @@ android {
     }
 }
 
+// Phones that can run dictation are arm64. x86_64 is for emulator tests only.
+val voiceEmulator = providers.gradleProperty("voice.emulator").map { it.toBooleanStrict() }
+androidComponents {
+    onVariants { variant ->
+        val emulator = voiceEmulator.getOrElse(variant.buildType == "debug")
+        val abis = listOfNotNull("arm64-v8a", "x86_64".takeIf { emulator })
+        listOf("arm64-v8a", "armeabi-v7a", "x86_64").minus(abis.toSet()).forEach {
+            variant.packaging.jniLibs.excludes.add("**/$it/libsherpa-onnx-jni.so")
+        }
+        variant.buildConfigFields?.put(
+            "VOICE_ABIS",
+            com.android.build.api.variant.BuildConfigField(
+                "String",
+                "\"${abis.joinToString(",")}\"",
+                null
+            )
+        )
+    }
+}
+
 kotlin {
     compilerOptions {
         jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
@@ -95,6 +115,7 @@ ksp {
 dependencies {
     implementation(project(":terminal-emulator"))
     implementation(libs.androidx.media3.exoplayer)
+    implementation(libs.sherpa.onnx) { artifact { type = "aar" } }
     implementation(libs.androidx.media3.ui)
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
