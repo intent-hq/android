@@ -56,7 +56,8 @@ fun NoteListRoute(
             WorkspaceFileRpc { method, params ->
                 session.request(method, params)
             },
-            workspaceId
+            workspaceId,
+            mediaClient = session.mediaStreamClient
         )
     }
     val files = remember(filesSource) { WorkspaceFilesStore(filesSource::list) }

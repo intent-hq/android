@@ -1,8 +1,6 @@
 package dev.intent.core.protocol
 
 import java.io.Closeable
-import java.security.cert.CertificateException
-import java.security.cert.X509Certificate
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -45,25 +43,9 @@ class WssTransport(
         require(request.url.query == null && request.url.fragment == null)
         require(token.isNotBlank()) { "A bearer token is required" }
         require(heartbeatMillis > 0)
-        val trust = LeafTrustManager {
-            val accepted = CertificateFingerprint.of(it) == pin
-            listener.onPinVerified(accepted)
-            if (!accepted) {
-                throw CertificateException("Certificate fingerprint mismatch")
-            }
+        client = createPinnedOkHttpClient(pin, listener::onPinVerified) {
+            pingInterval(heartbeatMillis, TimeUnit.MILLISECONDS)
         }
-        client = OkHttpClient.Builder()
-            .sslSocketFactory(tlsContext(trust).socketFactory, trust)
-            // The confirmed certificate is the identity, including for tunnel loopback endpoints.
-            .hostnameVerifier { _, session ->
-                val leaf = session.peerCertificates.firstOrNull() as? X509Certificate
-                leaf != null && CertificateFingerprint.of(leaf) == pin
-            }
-            .followRedirects(false)
-            .followSslRedirects(false)
-            .retryOnConnectionFailure(false)
-            .pingInterval(heartbeatMillis, TimeUnit.MILLISECONDS)
-            .build()
     }
 
     @Synchronized

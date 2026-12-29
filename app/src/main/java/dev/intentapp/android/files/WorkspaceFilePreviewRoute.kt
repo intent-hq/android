@@ -13,6 +13,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -30,6 +31,7 @@ import java.nio.file.Files
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.withContext
 
@@ -56,6 +58,7 @@ internal sealed interface FilePreviewContent {
     data class ImageFile(val bitmap: Bitmap) : FilePreviewContent
     data class PdfFile(val file: File) : FilePreviewContent
     data class VideoFile(val file: File) : FilePreviewContent
+    data class VideoStream(val stream: VideoPlaybackSource.RemoteStream) : FilePreviewContent
     data class HtmlFile(val text: String) : FilePreviewContent
     data class DocumentFile(val file: File) : FilePreviewContent
     data object Unsupported : FilePreviewContent
@@ -74,6 +77,7 @@ private fun FilePreviewBody(source: WorkspaceFileSource, path: String, modifier:
     var attempt by remember(path, source) { mutableStateOf(0) }
     var state by remember(path, source) { mutableStateOf(PreviewState()) }
     var openError by remember(path) { mutableStateOf<String?>(null) }
+    var exportDirectory by remember(path, source) { mutableStateOf<File?>(null) }
     LaunchedEffect(path, source, attempt) {
         state = PreviewState()
         val directory = Files.createTempDirectory(
@@ -82,6 +86,7 @@ private fun FilePreviewBody(source: WorkspaceFileSource, path: String, modifier:
             }.toPath(),
             "preview-"
         ).toFile()
+        exportDirectory = directory
         try {
             state = runInterruptible(Dispatchers.IO) { loadPreview(source, path, directory) }
             awaitCancellation()
@@ -90,17 +95,20 @@ private fun FilePreviewBody(source: WorkspaceFileSource, path: String, modifier:
         } catch (_: Exception) {
             state = PreviewState(error = previewError(path))
         } finally {
+            exportDirectory = null
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
                 directory.deleteRecursively()
             }
         }
     }
     Column(modifier.fillMaxSize()) {
-        state.file?.takeUnless { state.content is FilePreviewContent.DocumentFile }?.let { file ->
-            OpenPreviewButton(file, path, state.content is FilePreviewContent.PdfFile) {
-                openError =
-                    it
+        val localFile = state.file
+        if (localFile != null && state.content !is FilePreviewContent.DocumentFile) {
+            OpenPreviewButton(localFile, path, state.content is FilePreviewContent.PdfFile) {
+                openError = it
             }
+        } else if (state.content is FilePreviewContent.VideoStream) {
+            OpenStreamButton(source, path, exportDirectory) { openError = it }
         }
         openError?.let { Text(it, color = IntentScreen.error) }
         if (state.content is FilePreviewContent.ImageFile) {
@@ -146,6 +154,46 @@ private fun OpenPreviewButton(
 }
 
 @Composable
+private fun OpenStreamButton(
+    source: WorkspaceFileSource,
+    path: String,
+    exportDirectory: File?,
+    onError: (String?) -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember(path, source) { mutableStateOf(false) }
+    TextButton(
+        onClick = {
+            val directory = exportDirectory ?: return@TextButton
+            onError(null)
+            exporting = true
+            scope.launch {
+                val downloaded = withContext(Dispatchers.IO) {
+                    runCatching {
+                        source.download(
+                            path,
+                            directory,
+                            previewByteLimit(WorkspacePreviewKind.VIDEO)
+                        )
+                    }
+                }
+                exporting = false
+                val file = downloaded.getOrNull()
+                if (file == null) {
+                    onError("Cannot download video.")
+                } else {
+                    runCatching {
+                        openMedia(context, file, MediaReference(file.name, false, path = path))
+                    }.onFailure { onError("No app can open this file.") }
+                }
+            }
+        },
+        enabled = !exporting
+    ) { Text(if (exporting) "Downloading…" else "Open in another app") }
+}
+
+@Composable
 internal fun ColumnScope.PreviewContent(
     state: PreviewState,
     reference: MediaReference,
@@ -156,6 +204,8 @@ internal fun ColumnScope.PreviewContent(
         is FilePreviewContent.DocumentFile ->
             WorkspaceDocumentPreview(content.file, reference, Modifier.weight(1f))
         is FilePreviewContent.VideoFile -> WorkspaceVideoPreview(content.file, Modifier.weight(1f))
+        is FilePreviewContent.VideoStream ->
+            WorkspaceVideoPreview(content.stream, Modifier.weight(1f))
         is FilePreviewContent.HtmlFile -> WorkspaceHtmlPreview(content.text, Modifier.weight(1f))
         is FilePreviewContent.TextFile -> WorkspaceTextPreview(
             content.text,
@@ -183,6 +233,11 @@ internal fun ColumnScope.PreviewContent(
 
 private fun loadPreview(source: WorkspaceFileSource, path: String, directory: File): PreviewState {
     val kind = workspacePreviewKind(path)
+    if (kind == WorkspacePreviewKind.VIDEO) {
+        source.prepareVideoStream(path)?.let { stream ->
+            return PreviewState(content = FilePreviewContent.VideoStream(stream))
+        }
+    }
     val file = source.download(
         path,
         directory,

@@ -1,11 +1,31 @@
 package dev.intentapp.android.attachments
 
+import dev.intent.core.protocol.media.MediaTicketSource
 import java.net.URI
 
 /** The URL selects an asset workspace, never a backend or an HTTP transport. */
 data class WorkspaceAsset(val workspaceId: String, val assetId: String) {
     fun isSafe(): Boolean = safeAssetIdentifier(workspaceId) && safeAssetIdentifier(assetId)
+
+    fun toMediaTicketSource(): MediaTicketSource.Asset {
+        require(isSafe()) { "Unsafe workspace asset reference" }
+        return MediaTicketSource.Asset(assetId)
+    }
 }
+
+/** Resolves a validated `(workspaceId, MediaTicketSource)` for note assets or workspace files. */
+fun MediaReference.mediaTicketTarget(defaultWorkspaceId: String): Pair<String, MediaTicketSource>? =
+    when {
+        asset != null -> asset.takeIf { it.isSafe() }?.let {
+            it.workspaceId to MediaTicketSource.Asset(it.assetId)
+        }
+        path != null -> path.takeIf {
+            defaultWorkspaceId.isNotBlank() && safeWorkspacePath(it)
+        }?.let {
+            defaultWorkspaceId to MediaTicketSource.File(it)
+        }
+        else -> null
+    }
 
 private fun safeAssetIdentifier(value: String): Boolean = value.isNotBlank() &&
     value != "." &&
