@@ -27,6 +27,7 @@ import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.tls.HandshakeCertificates
 import okhttp3.tls.HeldCertificate
 import org.junit.Assert.assertArrayEquals
@@ -387,6 +388,50 @@ class MediaStreamClientTest {
                 val refreshed = awaitTicket(client, "ws-1", MediaTicketSource.File("a.mp4"))
                 assertEquals("sess-2", refreshed.ticket.ticket)
                 assertEquals(2, mints.get())
+            }
+        }
+    }
+
+    @Test
+    fun `pinned media client retries stale keep-alive sockets and evicts pool on clearTickets`() {
+        server().use { server ->
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "video/mp4")
+                    .setBody("chunk-1")
+                    .setSocketPolicy(SocketPolicy.DISCONNECT_AT_END)
+            )
+            server.enqueue(
+                MockResponse()
+                    .setResponseCode(200)
+                    .setHeader("Content-Type", "video/mp4")
+                    .setBody("chunk-2")
+            )
+            MediaStreamClient(
+                rpc = MediaTicketRpc { _, _ ->
+                    CompletableFuture.completedFuture(
+                        ticketJson("keepalive-tok", Instant.now().plusSeconds(600).toString())
+                    )
+                },
+                supportsMediaStream = { true },
+                endpointProvider = { pinnedEndpoint(server, fingerprint) }
+            ).use { client ->
+                val tls = MediaTlsConfig.Pinned(fingerprint)
+                assertTrue(client.httpClient(tls).retryOnConnectionFailure)
+
+                client.openStream("ws-1", MediaTicketSource.File("clip.mp4")).use { first ->
+                    assertEquals(200, first.statusCode)
+                    assertEquals("chunk-1", first.body?.readBytes()?.toString(Charsets.UTF_8))
+                }
+                client.openStream("ws-1", MediaTicketSource.File("clip.mp4")).use { second ->
+                    assertEquals(200, second.statusCode)
+                    assertEquals("chunk-2", second.body?.readBytes()?.toString(Charsets.UTF_8))
+                }
+                assertEquals(1, client.httpClient(tls).connectionPool.idleConnectionCount())
+
+                client.clearTickets()
+                assertEquals(0, client.httpClient(tls).connectionPool.idleConnectionCount())
             }
         }
     }

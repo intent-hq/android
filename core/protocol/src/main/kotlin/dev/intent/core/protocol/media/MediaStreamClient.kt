@@ -14,6 +14,7 @@ import java.util.concurrent.TimeUnit
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
+import okhttp3.ConnectionPool
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import okhttp3.Response
@@ -100,7 +101,11 @@ class MediaStreamClient(
     }
 
     fun clearTickets() {
-        synchronized(lock) { tickets.clear() }
+        val owned = synchronized(lock) {
+            tickets.clear()
+            clients.values.toList()
+        }
+        owned.forEach { it.connectionPool.evictAll() }
     }
 
     /** Returns a pooled OkHttpClient for [tlsConfig] with keep-alive enabled. */
@@ -110,6 +115,9 @@ class MediaStreamClient(
             createMediaOkHttpClient(tlsConfig) {
                 connectTimeout(connectTimeoutMillis, TimeUnit.MILLISECONDS)
                 readTimeout(readTimeoutMillis, TimeUnit.MILLISECONDS)
+                connectionPool(
+                    ConnectionPool(MAX_IDLE_CONNECTIONS, KEEP_ALIVE_SECONDS, TimeUnit.SECONDS)
+                )
             }
         }
     }
@@ -219,6 +227,8 @@ class MediaStreamClient(
         const val DEFAULT_READ_TIMEOUT_MILLIS = 30_000L
         const val INITIAL_CACHE_CAPACITY = 16
         const val LOAD_FACTOR = 0.75f
+        const val MAX_IDLE_CONNECTIONS = 5
+        const val KEEP_ALIVE_SECONDS = 25L
     }
 }
 

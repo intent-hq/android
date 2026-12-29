@@ -44,6 +44,7 @@ class WssTransport(
         require(token.isNotBlank()) { "A bearer token is required" }
         require(heartbeatMillis > 0)
         client = createPinnedOkHttpClient(pin, listener::onPinVerified) {
+            retryOnConnectionFailure(false)
             pingInterval(heartbeatMillis, TimeUnit.MILLISECONDS)
         }
     }

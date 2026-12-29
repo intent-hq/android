@@ -49,7 +49,6 @@ fun createPinnedOkHttpClient(
         }
         .followRedirects(false)
         .followSslRedirects(false)
-        .retryOnConnectionFailure(false)
         .apply(configure)
         .build()
 }
