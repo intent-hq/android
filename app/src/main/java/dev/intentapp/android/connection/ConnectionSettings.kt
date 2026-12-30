@@ -134,6 +134,7 @@ fun ConnectionSettings(
                 }
             )
         }
+        VoiceSettings()
         SettingsGroup("Notifications") {
             SettingsRow(
                 R.drawable.ic_bell,
@@ -205,7 +206,7 @@ internal fun SettingsSection(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun SettingsGroup(title: String, rows: @Composable ColumnScope.() -> Unit) {
+internal fun SettingsGroup(title: String, rows: @Composable ColumnScope.() -> Unit) {
     SettingsSection(title) { SettingsCard(rows) }
 }
 
@@ -221,13 +222,13 @@ private fun SettingsCard(rows: @Composable ColumnScope.() -> Unit) {
 }
 
 @Composable
-private fun SettingsDivider() {
+internal fun SettingsDivider() {
     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Suppress("LongParameterList") // Icon, title, optional detail, trailing control and action.
 @Composable
-private fun SettingsRow(
+internal fun SettingsRow(
     icon: Int,
     title: String,
     destructive: Boolean = false,

@@ -1,0 +1,5 @@
+Licensed by NVIDIA Corporation under the NVIDIA Open Model License.
+
+The voice dictation model is an 8-bit ONNX conversion of nvidia/nemotron-speech-streaming-en-0.6b. The conversion is by the author of sherpa-onnx. The app downloads the model after you agree and runs it on this device.
+
+License: https://www.nvidia.com/en-us/agreements/enterprise-software/nvidia-open-model-license/

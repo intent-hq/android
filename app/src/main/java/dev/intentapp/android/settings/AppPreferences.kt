@@ -28,6 +28,11 @@ class AppPreferences(context: Context) {
         MutableStateFlow(preferences.getBoolean("steer-by-default", true))
     val steerByDefault = steerByDefaultState.asStateFlow()
 
+    private val voiceInputState = MutableStateFlow(preferences.getBoolean("voice-input", false))
+
+    /** True shows the Talk button in place of an empty message field. */
+    val voiceInput = voiceInputState.asStateFlow()
+
     fun setAppearance(value: Appearance) {
         preferences.edit().putString("appearance", value.name).apply()
         appearanceState.value = value
@@ -46,5 +51,10 @@ class AppPreferences(context: Context) {
     fun setSteerByDefault(value: Boolean) {
         preferences.edit().putBoolean("steer-by-default", value).apply()
         steerByDefaultState.value = value
+    }
+
+    fun setVoiceInput(value: Boolean) {
+        preferences.edit().putBoolean("voice-input", value).apply()
+        voiceInputState.value = value
     }
 }
