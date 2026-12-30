@@ -1,7 +1,10 @@
 package dev.intentapp.android.attachments
 
+import dev.intent.core.protocol.media.MediaTicketSource
+import dev.intentapp.android.files.WorkspacePreviewKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Test
 
 class WorkspaceAssetTest {
@@ -36,5 +39,34 @@ class WorkspaceAssetTest {
             "workspace-asset://user@ws-1/picture.png", "workspace-asset://ws-1:80/picture.png",
             "https://example.com/picture.png", "file:///private/picture.png"
         ).forEach { assertNull(it, noteMediaReference(it, "Image", true)) }
+    }
+
+    @Test
+    fun mapsSafeAssetsAndFilesToMediaTicketTargetsAndDetectsAssetVideos() {
+        val assetRef = noteMediaReference("workspace-asset://linked/demo.mp4", "Demo", true)!!
+        assertEquals(WorkspacePreviewKind.VIDEO, mediaPreviewKind(assetRef))
+        assertEquals(
+            "linked" to MediaTicketSource.Asset("demo.mp4"),
+            assetRef.mediaTicketTarget("current")
+        )
+
+        val opaqueAssetRef = noteMediaReference("workspace-asset://linked/abc123", "Shot", true)!!
+        assertEquals(WorkspacePreviewKind.IMAGE, mediaPreviewKind(opaqueAssetRef))
+        assertEquals(
+            "linked" to MediaTicketSource.Asset("abc123"),
+            opaqueAssetRef.mediaTicketTarget("current")
+        )
+
+        val fileRef = noteMediaReference("intent://local/file/media/photo.png", "Photo", true)!!
+        assertEquals(
+            "current" to MediaTicketSource.File("media/photo.png"),
+            fileRef.mediaTicketTarget("current")
+        )
+
+        val unsafeFile = MediaReference("Bad", true, path = "../escape.png")
+        assertNull(unsafeFile.mediaTicketTarget("current"))
+
+        val unsafeAsset = WorkspaceAsset("ws", "../bad.png")
+        assertThrows(IllegalArgumentException::class.java) { unsafeAsset.toMediaTicketSource() }
     }
 }

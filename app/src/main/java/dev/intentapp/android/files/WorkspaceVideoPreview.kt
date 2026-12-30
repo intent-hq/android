@@ -1,6 +1,7 @@
 package dev.intentapp.android.files
 
 import android.net.Uri
+import androidx.annotation.OptIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.Text
@@ -20,16 +21,33 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.ui.PlayerView
 import java.io.File
 
 @Composable
 internal fun WorkspaceVideoPreview(file: File, modifier: Modifier = Modifier) {
+    WorkspaceVideoPreview(VideoPlaybackSource.LocalFile(file), modifier)
+}
+
+@OptIn(UnstableApi::class)
+@Composable
+internal fun WorkspaceVideoPreview(source: VideoPlaybackSource, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    var error by remember(file) { mutableStateOf(false) }
-    val player = remember(file) { ExoPlayer.Builder(context).build() }
+    var error by remember(source) { mutableStateOf(false) }
+    val player = remember(source) {
+        when (source) {
+            is VideoPlaybackSource.LocalFile -> ExoPlayer.Builder(context).build()
+            is VideoPlaybackSource.RemoteStream -> ExoPlayer.Builder(context)
+                .setMediaSourceFactory(
+                    DefaultMediaSourceFactory(TicketRefreshingDataSource.Factory(source))
+                )
+                .build()
+        }
+    }
     DisposableEffect(player, lifecycle) {
         val listener = object : Player.Listener {
             override fun onPlayerError(failure: PlaybackException) {
@@ -41,7 +59,14 @@ internal fun WorkspaceVideoPreview(file: File, modifier: Modifier = Modifier) {
         }
         player.addListener(listener)
         lifecycle.addObserver(observer)
-        player.setMediaItem(MediaItem.fromUri(Uri.fromFile(file)))
+        val item = when (source) {
+            is VideoPlaybackSource.LocalFile -> MediaItem.fromUri(Uri.fromFile(source.file))
+            is VideoPlaybackSource.RemoteStream -> MediaItem.Builder()
+                .setUri(Uri.parse(STREAM_PLACEHOLDER_URI))
+                .setMimeType(source.mimeType)
+                .build()
+        }
+        player.setMediaItem(item)
         player.prepare()
         onDispose {
             lifecycle.removeObserver(observer)

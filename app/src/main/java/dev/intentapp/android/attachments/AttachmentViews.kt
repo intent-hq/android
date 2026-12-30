@@ -139,7 +139,7 @@ fun MediaPreview(
         }
         if (source == null) Text("Connect to load attachment")
         val failed = state.error != null || error != null
-        val needsDownload = !isImage && state.file == null
+        val needsDownload = !isImage && !state.ready
         if (failed || needsDownload) {
             TextButton(
                 onClick = {
@@ -161,17 +161,24 @@ fun MediaPreview(
                 )
             }
         }
-        if (actions && !isImage && state.file != null) {
+        if (actions && !isImage && state.ready) {
             TextButton(onClick = { viewer = true }) { Text("Open") }
         }
     }
     val file = state.file
+    val stream = state.stream
     if (viewer && file != null) {
         if (isImage) {
             ImageLightbox(file, reference, LocalMediaGallery.current, source) { viewer = false }
         } else {
             MediaViewerRoute(file, reference) { viewer = false }
         }
+    } else if (viewer && stream != null) {
+        MediaViewerRoute(
+            stream = stream,
+            reference = reference,
+            onDownload = source?.let { mediaSource -> { mediaSource.load(reference) } }
+        ) { viewer = false }
     }
 }
 

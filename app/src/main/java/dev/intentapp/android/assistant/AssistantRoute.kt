@@ -135,7 +135,8 @@ private fun AssistantConversation(
                 RpcAttachmentClient(session),
                 ASSISTANT_WORKSPACE,
                 File(context.cacheDir, "attachments"),
-                connectionScope
+                connectionScope,
+                mediaClient = session.mediaStreamClient
             )
         }
     val draft = remember(connectionScope, agentId) {
