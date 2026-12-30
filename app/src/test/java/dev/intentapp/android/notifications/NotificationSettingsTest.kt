@@ -15,7 +15,6 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35])
 class NotificationSettingsTest {
     @Test fun appearanceAndNotificationPreferenceSurviveRecreation() {
         val context = RuntimeEnvironment.getApplication()

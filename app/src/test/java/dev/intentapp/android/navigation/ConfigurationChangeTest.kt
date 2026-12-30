@@ -12,7 +12,7 @@ import org.robolectric.annotation.Config
 
 /** Exercise framework recreation decisions using the application's merged manifest. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "port-notnight")
+@Config(qualifiers = "port-notnight")
 class ConfigurationChangeTest {
     @Test
     fun themeAndRotationKeepTheActivityAndItsScreenTree() {
