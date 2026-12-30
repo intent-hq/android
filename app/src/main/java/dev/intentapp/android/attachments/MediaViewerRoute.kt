@@ -10,6 +10,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -19,26 +20,45 @@ import dev.intentapp.android.design.IntentTextButton as TextButton
 import dev.intentapp.android.files.FilePreviewContent
 import dev.intentapp.android.files.PreviewContent
 import dev.intentapp.android.files.PreviewState
+import dev.intentapp.android.files.VideoPlaybackSource
 import dev.intentapp.android.files.WorkspacePreviewKind
+import dev.intentapp.android.files.WorkspaceVideoPreview
 import dev.intentapp.android.files.officeMimeTypes
 import dev.intentapp.android.files.previewContent
 import dev.intentapp.android.files.workspacePreviewKind
 import dev.intentapp.android.navigation.CompactAppBar
 import dev.intentapp.android.navigation.LocalChromeActions
 import java.io.File
+import java.util.concurrent.CompletableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-fun mediaPreviewKind(reference: MediaReference): WorkspacePreviewKind = when {
-    reference.asset != null && reference.image -> WorkspacePreviewKind.IMAGE
-    reference.mimeType == "application/pdf" -> WorkspacePreviewKind.PDF
-    reference.mimeType == "text/html" -> WorkspacePreviewKind.HTML
-    reference.mimeType in officeMimeTypes.values -> WorkspacePreviewKind.DOCUMENT
-    reference.mimeType?.startsWith("video/") == true -> WorkspacePreviewKind.VIDEO
-    reference.mimeType?.startsWith("image/") == true -> WorkspacePreviewKind.IMAGE
-    else -> workspacePreviewKind(reference.path ?: reference.name).let {
-        if (reference.image && it == WorkspacePreviewKind.TEXT) WorkspacePreviewKind.IMAGE else it
-    }
+fun mediaPreviewKind(reference: MediaReference): WorkspacePreviewKind =
+    mimePreviewKind(reference.mimeType)
+        ?: reference.asset?.let { asset ->
+            val assetKind = workspacePreviewKind(asset.assetId)
+            when {
+                assetKind == WorkspacePreviewKind.VIDEO -> WorkspacePreviewKind.VIDEO
+                reference.image -> WorkspacePreviewKind.IMAGE
+                else -> assetKind
+            }
+        }
+        ?: workspacePreviewKind(reference.path ?: reference.name).let {
+            if (reference.image && it == WorkspacePreviewKind.TEXT) {
+                WorkspacePreviewKind.IMAGE
+            } else {
+                it
+            }
+        }
+
+private fun mimePreviewKind(mimeType: String?): WorkspacePreviewKind? = when {
+    mimeType == "application/pdf" -> WorkspacePreviewKind.PDF
+    mimeType == "text/html" -> WorkspacePreviewKind.HTML
+    mimeType in officeMimeTypes.values -> WorkspacePreviewKind.DOCUMENT
+    mimeType?.startsWith("video/") == true -> WorkspacePreviewKind.VIDEO
+    mimeType?.startsWith("image/") == true -> WorkspacePreviewKind.IMAGE
+    else -> null
 }
 
 /** Reuses the Files renderers. The attachment cache retains the file across dismissal. */
@@ -84,6 +104,53 @@ fun MediaViewerRoute(file: File, reference: MediaReference, onBack: () -> Unit) 
                         )
                     }
                     PreviewContent(state, reference) { attempt++ }
+                }
+            }
+        }
+    }
+}
+
+/** Streams a video directly over `/media/<ticket>` with optional on-demand export download. */
+@Composable
+fun MediaViewerRoute(
+    stream: VideoPlaybackSource.RemoteStream,
+    reference: MediaReference,
+    onDownload: (() -> CompletableFuture<File>)? = null,
+    onBack: () -> Unit
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var exporting by remember { mutableStateOf(false) }
+    var openError by remember { mutableStateOf<String?>(null) }
+    Dialog(onBack, properties = DialogProperties(usePlatformDefaultWidth = false)) {
+        CompositionLocalProvider(LocalChromeActions provides emptyList()) {
+            Surface(Modifier.fillMaxSize()) {
+                Column {
+                    CompactAppBar(reference.name, onBack)
+                    if (onDownload != null) {
+                        TextButton(
+                            onClick = {
+                                openError = null
+                                exporting = true
+                                scope.launch {
+                                    val downloaded = withContext(Dispatchers.IO) {
+                                        runCatching { onDownload().join() }
+                                    }
+                                    exporting = false
+                                    val file = downloaded.getOrNull()
+                                    if (file == null) {
+                                        openError = "Cannot download video."
+                                    } else {
+                                        runCatching { openMedia(context, file, reference) }
+                                            .onFailure { openError = "No app can open this file." }
+                                    }
+                                }
+                            },
+                            enabled = !exporting
+                        ) { Text(if (exporting) "Downloading…" else "Open in another app") }
+                    }
+                    openError?.let { Text(it) }
+                    WorkspaceVideoPreview(stream, Modifier.weight(1f))
                 }
             }
         }

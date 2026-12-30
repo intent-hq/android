@@ -8,6 +8,11 @@ import dev.intent.core.protocol.browser.BrowserTunnel
 import dev.intent.core.protocol.browser.TunnelFrame
 import dev.intent.core.protocol.browser.TunnelTransport
 import dev.intent.core.protocol.errors.UserFacingErrorText
+import dev.intent.core.protocol.media.MediaEndpoint
+import dev.intent.core.protocol.media.MediaStreamClient
+import dev.intent.core.protocol.media.MediaTicketRpc
+import dev.intent.core.protocol.media.mediaStreamCapability
+import dev.intent.core.protocol.media.supportsMediaStream
 import java.io.Closeable
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -49,7 +54,8 @@ class RpcSession(
     private val verifyPrincipal: Boolean = false,
     private val executor: ScheduledExecutorService = Executors.newSingleThreadScheduledExecutor(),
     private val browserTransportFactory: ((TunnelTransport.Listener) -> TunnelTransport)? = null,
-    private val nanoTime: () -> Long = System::nanoTime
+    private val nanoTime: () -> Long = System::nanoTime,
+    private val mediaEndpointProvider: (() -> MediaEndpoint?)? = null
 ) : Closeable {
     private val responseJson = Json { ignoreUnknownKeys = true }
 
@@ -64,6 +70,20 @@ class RpcSession(
     @Volatile
     var serverCapabilities: JsonObject = JsonObject(emptyMap())
         private set
+
+    val mediaStreamCapability: Int?
+        get() = serverCapabilities.mediaStreamCapability()
+
+    val supportsMediaStream: Boolean
+        get() = serverCapabilities.supportsMediaStream()
+
+    val mediaStreamClient: MediaStreamClient? = mediaEndpointProvider?.let { provider ->
+        MediaStreamClient(
+            rpc = MediaTicketRpc { method, params -> request(method, params) },
+            supportsMediaStream = { supportsMediaStream },
+            endpointProvider = provider
+        )
+    }
     private val closed = AtomicBoolean()
     private var state = SessionState.DISCONNECTED
     private var transport: SessionTransport? = null
@@ -220,6 +240,7 @@ class RpcSession(
             generation++
             browsers.forEach { it.close() }
             browsers.clear()
+            mediaStreamClient?.close()
             transport?.close()
             transport = null
             failPending(SessionDisconnectedException())
@@ -357,6 +378,7 @@ class RpcSession(
         generation++
         browsers.forEach { it.close() }
         browsers.clear()
+        mediaStreamClient?.clearTickets()
         transport?.close()
         transport = null
         subscriptions.forEach {

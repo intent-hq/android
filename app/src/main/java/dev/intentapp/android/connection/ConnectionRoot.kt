@@ -233,7 +233,8 @@ private fun ConnectedContent(
                     RpcAttachmentClient(session),
                     workspaceId,
                     File(context.cacheDir, "attachments"),
-                    scope
+                    scope,
+                    mediaClient = session.mediaStreamClient
                 )
             }
             CompositionLocalProvider(LocalAttachmentMedia provides media) {

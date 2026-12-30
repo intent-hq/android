@@ -4,8 +4,11 @@ import android.content.Context
 import android.os.Build
 import android.provider.Settings
 import dev.intent.core.protocol.CertificateFingerprint
+import dev.intent.core.protocol.MediaTlsConfig
 import dev.intent.core.protocol.WssTransport
 import dev.intent.core.protocol.browser.pinnedTunnelTransport
+import dev.intent.core.protocol.media.MediaEndpoint
+import dev.intent.core.protocol.media.mediaBaseUrlFromWebSocketEndpoint
 import dev.intent.core.protocol.pairing.PairingPayload
 import dev.intent.core.protocol.session.RpcSession
 import dev.intent.core.protocol.session.SessionState
@@ -107,6 +110,13 @@ fun createConnectionSession(
                 connection.payload.token,
                 requireNotNull(connection.payload.certFingerprint)
             )(listener)
+        },
+        mediaEndpointProvider = {
+            active.get()?.endpoint?.let { endpoint ->
+                val tls = connection.payload.certFingerprint?.let { MediaTlsConfig.Pinned(it) }
+                    ?: MediaTlsConfig.SystemCa
+                MediaEndpoint(mediaBaseUrlFromWebSocketEndpoint(endpoint), tls)
+            }
         }
     )
 }
