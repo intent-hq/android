@@ -28,7 +28,7 @@ import org.robolectric.annotation.GraphicsMode
 
 /** CPU-rendered preview evidence; no network, device, or daemon is required. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [35], qualifiers = "w390dp-h800dp-mdpi")
+@Config(qualifiers = "w390dp-h800dp-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class IntentPreviewTest {
     @Test
